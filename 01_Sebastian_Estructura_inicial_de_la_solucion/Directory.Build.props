@@ -1,0 +1,13 @@
+<Project>
+  <!-- Configuración común para todos los proyectos de la solución -->
+  <PropertyGroup>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <!-- Sin usings implícitos: cada archivo declara lo que usa, así se ve que no se usan colecciones nativas -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <Authors>Sebastián y Nicolás Ponce Carmona</Authors>
+    <Company>Paquetería Cenzontle Logística (empresa ficticia)</Company>
+  </PropertyGroup>
+</Project>
