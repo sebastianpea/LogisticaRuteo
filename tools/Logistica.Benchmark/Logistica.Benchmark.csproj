@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Logistica.Benchmark</RootNamespace>
+    <!-- Optimizaciones del compilador JIT activas también en Debug para que las mediciones sean representativas -->
+    <Optimize>true</Optimize>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Logistica.Servicios\Logistica.Servicios.csproj" />
+  </ItemGroup>
+
+</Project>
