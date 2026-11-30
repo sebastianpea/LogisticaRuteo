@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Logistica.Servicios</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Logistica.Estructuras\Logistica.Estructuras.csproj" />
+    <ProjectReference Include="..\Logistica.Algoritmos\Logistica.Algoritmos.csproj" />
+    <ProjectReference Include="..\Logistica.Dominio\Logistica.Dominio.csproj" />
+  </ItemGroup>
+
+</Project>
