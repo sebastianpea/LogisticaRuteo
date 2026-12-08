@@ -172,23 +172,118 @@ namespace Logistica.Estructuras
         }
 
         /// <summary>
-        /// EJERCICIO 1 (Sebastián): cuenta cuántas "islas" (componentes conexas) tiene la red.
-        /// Una red bien conectada tiene 1; la red de ejemplo tiene 2 porque D-15 no tiene tramos.
+        /// Cuenta cuántas "islas" (componentes conexas) tiene la red: una red bien conectada tiene 1;
+        /// la red de ejemplo tiene 2 porque D-15 no tiene tramos. Recorre con BFS desde cada vértice aún no visitado.
         /// </summary>
-        /// <remarks>
-        /// TODO Ejercicio 1. Pistas:
-        ///  1. Crea un arreglo bool[] visitado del tamaño CantidadVertices y un contador componentes = 0.
-        ///  2. Recorre todos los vértices i = 0 … CantidadVertices - 1.
-        ///  3. Si i ya fue visitado, sigue con el siguiente.
-        ///  4. Si no: es una componente nueva (componentes++). Haz un BFS desde i que marque todo lo alcanzable.
-        ///     El BFS ya existe casi igual en ContarAlcanzables(): úsalo de modelo (ColaEnlazada, Encolar, Desencolar).
-        ///  5. Devuelve componentes.
-        /// Complejidad esperada: O(V + E). Pruebas: CP-63, CP-64 y CP-65.
-        /// </remarks>
+        /// <remarks>Complejidad O(V + E). Pensado para grafos no dirigidos (en uno dirigido cuenta las alcanzables hacia adelante).</remarks>
         public int ContarComponentesConexas()
         {
-            // TODO Ejercicio 1: borra esta línea y programa el método
-            throw new NotImplementedException("Ejercicio 1 pendiente (ver docs/EJERCICIOS.md)");
+            EtiquetarComponentes(out int componentes);
+            return componentes;
+        }
+
+        /// <summary>
+        /// Asigna a cada vértice el número de su componente conexa (0, 1, 2…) con un BFS por componente.
+        /// Sirve para dibujar las islas y para proponer qué vértices unir.
+        /// </summary>
+        /// <param name="cantidad">Cuántas componentes hay.</param>
+        /// <returns>Arreglo paralelo a los índices de vértice con el número de componente de cada uno.</returns>
+        public int[] EtiquetarComponentes(out int cantidad)
+        {
+            int n = CantidadVertices;
+            var componente = new int[n];
+            for (int i = 0; i < n; i++) componente[i] = -1;
+            cantidad = 0;
+            var cola = new ColaEnlazada<int>();
+
+            for (int inicio = 0; inicio < n; inicio++)
+            {
+                if (componente[inicio] != -1) continue;       // ya pertenece a una isla anterior
+                componente[inicio] = cantidad;
+                cola.Encolar(inicio);
+                while (!cola.EstaVacio)
+                {
+                    int v = cola.Desencolar();
+                    foreach (var a in _vertices[v].Adyacentes)
+                    {
+                        if (componente[a.Destino] != -1) continue;
+                        componente[a.Destino] = cantidad;
+                        cola.Encolar(a.Destino);
+                    }
+                }
+                cantidad++;
+            }
+            return componente;
+        }
+
+        /// <summary>true si existe una arista directa origen→destino.</summary>
+        public bool ExisteArista(int origen, int destino)
+        {
+            ValidarIndice(origen);
+            ValidarIndice(destino);
+            foreach (var a in _vertices[origen].Adyacentes)
+                if (a.Destino == destino) return true;
+            return false;
+        }
+
+        /// <summary>Cambia el peso de una arista existente (en ambos sentidos si el grafo no es dirigido).</summary>
+        /// <returns>false si la arista no existe.</returns>
+        public bool ActualizarPeso(int origen, int destino, double peso)
+        {
+            ValidarIndice(origen);
+            ValidarIndice(destino);
+            if (peso < 0 || double.IsNaN(peso) || double.IsInfinity(peso))
+                throw new ArgumentOutOfRangeException(nameof(peso), "El peso debe ser un número finito no negativo.");
+            if (!ExisteArista(origen, destino)) return false;
+            ReemplazarPeso(origen, destino, peso);
+            if (!EsDirigido) ReemplazarPeso(destino, origen, peso);
+            return true;
+        }
+
+        private void ReemplazarPeso(int desde, int hasta, double peso)
+        {
+            var lista = _vertices[desde].Adyacentes;
+            lista.Eliminar(a => a.Destino == hasta);
+            lista.AgregarAlFinal(new AristaGrafo(hasta, peso));
+        }
+
+        /// <summary>
+        /// Da de baja un vértice y todas sus aristas. Los índices de los vértices posteriores bajan una posición,
+        /// así que se corrigen todas las listas de adyacencia y el índice hash. Costo O(V + E).
+        /// </summary>
+        /// <exception cref="KeyNotFoundException">Si el Id no existe.</exception>
+        public void EliminarVertice(string id) => EliminarVertice(ObtenerIndice(id));
+
+        public void EliminarVertice(int indice)
+        {
+            ValidarIndice(indice);
+
+            // 1) Aristas del propio vértice y aristas de otros que llegan a él
+            int logicasEliminadas = _vertices[indice].Adyacentes.Cantidad;
+            for (int v = 0; v < _vertices.Cantidad; v++)
+            {
+                if (v == indice) continue;
+                while (_vertices[v].Adyacentes.Eliminar(a => a.Destino == indice))
+                    if (EsDirigido) logicasEliminadas++;      // en no dirigido ya se contó con la lista del vértice
+            }
+            CantidadAristas -= logicasEliminadas;
+
+            // 2) Quitar el vértice del arreglo dinámico
+            _vertices.EliminarEn(indice);
+
+            // 3) Los destinos mayores al eliminado se recorren una posición
+            for (int v = 0; v < _vertices.Cantidad; v++)
+            {
+                var anterior = _vertices[v].Adyacentes;
+                var nueva = new ListaEnlazada<AristaGrafo>();
+                foreach (var a in anterior)
+                    nueva.AgregarAlFinal(a.Destino > indice ? new AristaGrafo(a.Destino - 1, a.Peso) : a);
+                _vertices[v].Adyacentes = nueva;
+            }
+
+            // 4) Reconstruir el índice Id → posición
+            _indicePorId.Limpiar();
+            for (int v = 0; v < _vertices.Cantidad; v++) _indicePorId.Insertar(_vertices[v].Id, v);
         }
 
         /// <summary>Convierte la lista de adyacencia a matriz (∞ = sin conexión). Espacio O(V²): solo para mostrar.</summary>

@@ -1,0 +1,921 @@
+{
+  "Version": 1,
+  "Nombre": "Escenario de demostración: Centro Norte y Centro Sur",
+  "FechaGuardado": "2026-12-08T15:51:02.7672003-06:00",
+  "AlmacenPredeterminadoId": "ALM-01",
+  "Clientes": [
+    {
+      "Id": "CLI-001",
+      "Nombre": "María López Hernández",
+      "Telefono": "3310000000",
+      "Direccion": "Calle 1 #100",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-002",
+      "Nombre": "José Ramírez Torres",
+      "Telefono": "3310007919",
+      "Direccion": "Calle 2 #103",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-003",
+      "Nombre": "Ana Sofía Méndez Ruiz",
+      "Telefono": "3310015838",
+      "Direccion": "Calle 3 #106",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-004",
+      "Nombre": "Luis Fernando García Díaz",
+      "Telefono": "3310023757",
+      "Direccion": "Calle 4 #109",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-005",
+      "Nombre": "Guadalupe Martínez Cruz",
+      "Telefono": "3310031676",
+      "Direccion": "Calle 5 #112",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-006",
+      "Nombre": "Carlos Alberto Reyes Soto",
+      "Telefono": "3310039595",
+      "Direccion": "Calle 6 #115",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-007",
+      "Nombre": "Fernanda Castillo Vega",
+      "Telefono": "3310047514",
+      "Direccion": "Calle 7 #118",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-008",
+      "Nombre": "Miguel Ángel Flores Ortiz",
+      "Telefono": "3310055433",
+      "Direccion": "Calle 8 #121",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-009",
+      "Nombre": "Daniela Morales Jiménez",
+      "Telefono": "3310063352",
+      "Direccion": "Calle 9 #124",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-010",
+      "Nombre": "Jorge Luis Navarro Ríos",
+      "Telefono": "3310071271",
+      "Direccion": "Calle 10 #127",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-011",
+      "Nombre": "Abarrotes La Esperanza",
+      "Telefono": "3310079190",
+      "Direccion": "Calle 11 #130",
+      "CodigoPostal": "80100"
+    },
+    {
+      "Id": "CLI-012",
+      "Nombre": "Ferretería El Tornillo",
+      "Telefono": "3310087109",
+      "Direccion": "Calle 12 #133",
+      "CodigoPostal": "80100"
+    }
+  ],
+  "Nodos": [
+    {
+      "Id": "ALM-01",
+      "Nombre": "Almacén Centro Norte",
+      "Tipo": "AlmacenCentral",
+      "CodigoPostal": "80100",
+      "X": 500,
+      "Y": 400
+    },
+    {
+      "Id": "ALM-02",
+      "Nombre": "Almacén Centro Sur",
+      "Tipo": "AlmacenCentral",
+      "CodigoPostal": "80600",
+      "X": 500,
+      "Y": 620
+    },
+    {
+      "Id": "CA-NTE",
+      "Nombre": "Centro de Acopio Norte",
+      "Tipo": "CentroAcopio",
+      "CodigoPostal": "80200",
+      "X": 500,
+      "Y": 180
+    },
+    {
+      "Id": "CA-SUR",
+      "Nombre": "Centro de Acopio Sur",
+      "Tipo": "CentroAcopio",
+      "CodigoPostal": "80300",
+      "X": 500,
+      "Y": 820
+    },
+    {
+      "Id": "CA-OTE",
+      "Nombre": "Centro de Acopio Oriente",
+      "Tipo": "CentroAcopio",
+      "CodigoPostal": "80400",
+      "X": 840,
+      "Y": 500
+    },
+    {
+      "Id": "CA-PTE",
+      "Nombre": "Centro de Acopio Poniente",
+      "Tipo": "CentroAcopio",
+      "CodigoPostal": "80500",
+      "X": 160,
+      "Y": 500
+    },
+    {
+      "Id": "D-01",
+      "Nombre": "Col. Las Flores",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80210",
+      "X": 360,
+      "Y": 90
+    },
+    {
+      "Id": "D-02",
+      "Nombre": "Col. Del Valle",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80220",
+      "X": 640,
+      "Y": 100
+    },
+    {
+      "Id": "D-03",
+      "Nombre": "Fracc. Jardines",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80230",
+      "X": 420,
+      "Y": 280
+    },
+    {
+      "Id": "D-04",
+      "Nombre": "Col. Industrial",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80410",
+      "X": 920,
+      "Y": 380
+    },
+    {
+      "Id": "D-05",
+      "Nombre": "Col. San José",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80420",
+      "X": 930,
+      "Y": 640
+    },
+    {
+      "Id": "D-06",
+      "Nombre": "Barrio La Loma",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80430",
+      "X": 720,
+      "Y": 320
+    },
+    {
+      "Id": "D-07",
+      "Nombre": "Col. Centro",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80310",
+      "X": 380,
+      "Y": 900
+    },
+    {
+      "Id": "D-08",
+      "Nombre": "Fracc. Los Pinos",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80320",
+      "X": 640,
+      "Y": 920
+    },
+    {
+      "Id": "D-09",
+      "Nombre": "Col. Moderna",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80330",
+      "X": 600,
+      "Y": 700
+    },
+    {
+      "Id": "D-10",
+      "Nombre": "Col. Reforma",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80510",
+      "X": 80,
+      "Y": 340
+    },
+    {
+      "Id": "D-11",
+      "Nombre": "Col. Lomas Altas",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80520",
+      "X": 90,
+      "Y": 680
+    },
+    {
+      "Id": "D-12",
+      "Nombre": "Col. Santa Fe",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80530",
+      "X": 300,
+      "Y": 640
+    },
+    {
+      "Id": "D-13",
+      "Nombre": "Col. Universidad",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80240",
+      "X": 300,
+      "Y": 330
+    },
+    {
+      "Id": "D-14",
+      "Nombre": "Fracc. Arboledas",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80340",
+      "X": 760,
+      "Y": 800
+    },
+    {
+      "Id": "D-15",
+      "Nombre": "Rancho El Mirador (sin acceso)",
+      "Tipo": "Domicilio",
+      "CodigoPostal": "80900",
+      "X": 960,
+      "Y": 960
+    }
+  ],
+  "Conexiones": [
+    {
+      "OrigenId": "ALM-01",
+      "DestinoId": "CA-NTE",
+      "DistanciaKm": 5.1
+    },
+    {
+      "OrigenId": "ALM-01",
+      "DestinoId": "CA-OTE",
+      "DistanciaKm": 8.7
+    },
+    {
+      "OrigenId": "ALM-01",
+      "DestinoId": "CA-PTE",
+      "DistanciaKm": 9.3
+    },
+    {
+      "OrigenId": "ALM-01",
+      "DestinoId": "D-13",
+      "DistanciaKm": 5.9
+    },
+    {
+      "OrigenId": "ALM-01",
+      "DestinoId": "D-06",
+      "DistanciaKm": 5.4
+    },
+    {
+      "OrigenId": "ALM-01",
+      "DestinoId": "ALM-02",
+      "DistanciaKm": 5.4
+    },
+    {
+      "OrigenId": "ALM-02",
+      "DestinoId": "CA-SUR",
+      "DistanciaKm": 5.2
+    },
+    {
+      "OrigenId": "ALM-02",
+      "DestinoId": "D-09",
+      "DistanciaKm": 3.6
+    },
+    {
+      "OrigenId": "ALM-02",
+      "DestinoId": "D-12",
+      "DistanciaKm": 4.6
+    },
+    {
+      "OrigenId": "ALM-02",
+      "DestinoId": "D-14",
+      "DistanciaKm": 7.8
+    },
+    {
+      "OrigenId": "CA-NTE",
+      "DestinoId": "D-01",
+      "DistanciaKm": 4.4
+    },
+    {
+      "OrigenId": "CA-NTE",
+      "DestinoId": "D-02",
+      "DistanciaKm": 4.5
+    },
+    {
+      "OrigenId": "CA-NTE",
+      "DestinoId": "D-03",
+      "DistanciaKm": 2.9
+    },
+    {
+      "OrigenId": "CA-NTE",
+      "DestinoId": "D-06",
+      "DistanciaKm": 6.4
+    },
+    {
+      "OrigenId": "CA-OTE",
+      "DestinoId": "D-04",
+      "DistanciaKm": 3.8
+    },
+    {
+      "OrigenId": "CA-OTE",
+      "DestinoId": "D-05",
+      "DistanciaKm": 4.6
+    },
+    {
+      "OrigenId": "CA-OTE",
+      "DestinoId": "D-06",
+      "DistanciaKm": 5
+    },
+    {
+      "OrigenId": "CA-OTE",
+      "DestinoId": "D-14",
+      "DistanciaKm": 7.6
+    },
+    {
+      "OrigenId": "CA-SUR",
+      "DestinoId": "D-07",
+      "DistanciaKm": 3.8
+    },
+    {
+      "OrigenId": "CA-SUR",
+      "DestinoId": "D-08",
+      "DistanciaKm": 4.8
+    },
+    {
+      "OrigenId": "CA-SUR",
+      "DestinoId": "D-09",
+      "DistanciaKm": 3.6
+    },
+    {
+      "OrigenId": "CA-SUR",
+      "DestinoId": "D-14",
+      "DistanciaKm": 6.4
+    },
+    {
+      "OrigenId": "CA-PTE",
+      "DestinoId": "D-10",
+      "DistanciaKm": 4.7
+    },
+    {
+      "OrigenId": "CA-PTE",
+      "DestinoId": "D-11",
+      "DistanciaKm": 5.4
+    },
+    {
+      "OrigenId": "CA-PTE",
+      "DestinoId": "D-12",
+      "DistanciaKm": 4.6
+    },
+    {
+      "OrigenId": "CA-PTE",
+      "DestinoId": "D-13",
+      "DistanciaKm": 5.4
+    },
+    {
+      "OrigenId": "D-01",
+      "DestinoId": "D-03",
+      "DistanciaKm": 5.2
+    },
+    {
+      "OrigenId": "D-03",
+      "DestinoId": "D-13",
+      "DistanciaKm": 3.6
+    },
+    {
+      "OrigenId": "D-02",
+      "DestinoId": "D-06",
+      "DistanciaKm": 5.4
+    },
+    {
+      "OrigenId": "D-04",
+      "DestinoId": "D-06",
+      "DistanciaKm": 5.1
+    },
+    {
+      "OrigenId": "D-05",
+      "DestinoId": "D-14",
+      "DistanciaKm": 6.1
+    },
+    {
+      "OrigenId": "D-08",
+      "DestinoId": "D-14",
+      "DistanciaKm": 4.7
+    },
+    {
+      "OrigenId": "D-07",
+      "DestinoId": "D-12",
+      "DistanciaKm": 6.3
+    },
+    {
+      "OrigenId": "D-11",
+      "DestinoId": "D-12",
+      "DistanciaKm": 5.3
+    },
+    {
+      "OrigenId": "D-10",
+      "DestinoId": "D-13",
+      "DistanciaKm": 5.8
+    },
+    {
+      "OrigenId": "D-09",
+      "DestinoId": "D-12",
+      "DistanciaKm": 8.5
+    },
+    {
+      "OrigenId": "D-09",
+      "DestinoId": "D-14",
+      "DistanciaKm": 4.3
+    }
+  ],
+  "Vehiculos": [
+    {
+      "Placa": "CZL-V01",
+      "Descripcion": "Van de reparto",
+      "CapacidadKg": 1200,
+      "CapacidadVolumenCm3": 6000000,
+      "UbicacionId": "ALM-01",
+      "Estado": "Disponible"
+    },
+    {
+      "Placa": "CZL-V02",
+      "Descripcion": "Van de reparto",
+      "CapacidadKg": 1200,
+      "CapacidadVolumenCm3": 6000000,
+      "UbicacionId": "ALM-01",
+      "Estado": "Disponible"
+    },
+    {
+      "Placa": "CZL-M01",
+      "Descripcion": "Motocicleta express",
+      "CapacidadKg": 25,
+      "CapacidadVolumenCm3": 125000,
+      "UbicacionId": "ALM-01",
+      "Estado": "Disponible"
+    },
+    {
+      "Placa": "CZL-C01",
+      "Descripcion": "Camión 3.5 t",
+      "CapacidadKg": 3500,
+      "CapacidadVolumenCm3": 17500000,
+      "UbicacionId": "ALM-02",
+      "Estado": "Disponible"
+    },
+    {
+      "Placa": "CZL-V03",
+      "Descripcion": "Van de reparto",
+      "CapacidadKg": 1200,
+      "CapacidadVolumenCm3": 6000000,
+      "UbicacionId": "ALM-02",
+      "Estado": "Disponible"
+    },
+    {
+      "Placa": "CZL-M02",
+      "Descripcion": "Motocicleta express",
+      "CapacidadKg": 25,
+      "CapacidadVolumenCm3": 125000,
+      "UbicacionId": "ALM-02",
+      "Estado": "Disponible"
+    }
+  ],
+  "Pedidos": [
+    {
+      "Guia": "CZL-000001-9",
+      "ClienteId": "CLI-001",
+      "PesoKg": 0.61,
+      "LargoCm": 35.5,
+      "AnchoCm": 65.1,
+      "AltoCm": 59.6,
+      "Descripcion": "Cosméticos",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-10",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7493978-06:00"
+    },
+    {
+      "Guia": "CZL-000002-8",
+      "ClienteId": "CLI-002",
+      "PesoKg": 3.37,
+      "LargoCm": 91.7,
+      "AnchoCm": 21.7,
+      "AltoCm": 27.5,
+      "Descripcion": "Calzado",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-05",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7641786-06:00"
+    },
+    {
+      "Guia": "CZL-000003-7",
+      "ClienteId": "CLI-010",
+      "PesoKg": 8.03,
+      "LargoCm": 81.3,
+      "AnchoCm": 10.8,
+      "AltoCm": 54.5,
+      "Descripcion": "Libros",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-04",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7647199-06:00"
+    },
+    {
+      "Guia": "CZL-000004-6",
+      "ClienteId": "CLI-001",
+      "PesoKg": 0.2,
+      "LargoCm": 23.9,
+      "AnchoCm": 54.4,
+      "AltoCm": 12.8,
+      "Descripcion": "Ropa",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-11",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.764883-06:00"
+    },
+    {
+      "Guia": "CZL-000005-5",
+      "ClienteId": "CLI-008",
+      "PesoKg": 1.65,
+      "LargoCm": 18.8,
+      "AnchoCm": 28,
+      "AltoCm": 23,
+      "Descripcion": "Cosméticos",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-05",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7648916-06:00"
+    },
+    {
+      "Guia": "CZL-000006-4",
+      "ClienteId": "CLI-010",
+      "PesoKg": 37.2,
+      "LargoCm": 66.3,
+      "AnchoCm": 21.8,
+      "AltoCm": 9.1,
+      "Descripcion": "Papelería",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-12",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7648966-06:00"
+    },
+    {
+      "Guia": "CZL-000007-3",
+      "ClienteId": "CLI-004",
+      "PesoKg": 27.51,
+      "LargoCm": 33.4,
+      "AnchoCm": 63.2,
+      "AltoCm": 11.1,
+      "Descripcion": "Juguetes",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-04",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7649013-06:00"
+    },
+    {
+      "Guia": "CZL-000008-2",
+      "ClienteId": "CLI-006",
+      "PesoKg": 29.77,
+      "LargoCm": 30,
+      "AnchoCm": 57.5,
+      "AltoCm": 15.7,
+      "Descripcion": "Artículos de cocina",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-08",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7649102-06:00"
+    },
+    {
+      "Guia": "CZL-000009-1",
+      "ClienteId": "CLI-011",
+      "PesoKg": 24.03,
+      "LargoCm": 27.6,
+      "AnchoCm": 66.1,
+      "AltoCm": 28.4,
+      "Descripcion": "Artículos de cocina",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-11",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.764915-06:00"
+    },
+    {
+      "Guia": "CZL-000010-7",
+      "ClienteId": "CLI-002",
+      "PesoKg": 12.32,
+      "LargoCm": 94.5,
+      "AnchoCm": 19.5,
+      "AltoCm": 57.3,
+      "Descripcion": "Refacciones",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-11",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7649195-06:00"
+    },
+    {
+      "Guia": "CZL-000011-6",
+      "ClienteId": "CLI-003",
+      "PesoKg": 15.29,
+      "LargoCm": 24,
+      "AnchoCm": 31.8,
+      "AltoCm": 59.9,
+      "Descripcion": "Documentos",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-13",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7649247-06:00"
+    },
+    {
+      "Guia": "CZL-000012-5",
+      "ClienteId": "CLI-012",
+      "PesoKg": 2.08,
+      "LargoCm": 79.9,
+      "AnchoCm": 69.9,
+      "AltoCm": 47.3,
+      "Descripcion": "Calzado",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-06",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7649413-06:00"
+    },
+    {
+      "Guia": "CZL-000013-4",
+      "ClienteId": "CLI-006",
+      "PesoKg": 2.23,
+      "LargoCm": 49.1,
+      "AnchoCm": 48.9,
+      "AltoCm": 6.9,
+      "Descripcion": "Libros",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-05",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7650398-06:00"
+    },
+    {
+      "Guia": "CZL-000014-3",
+      "ClienteId": "CLI-009",
+      "PesoKg": 8.83,
+      "LargoCm": 94.4,
+      "AnchoCm": 65.1,
+      "AltoCm": 43.9,
+      "Descripcion": "Medicamentos",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-09",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7653608-06:00"
+    },
+    {
+      "Guia": "CZL-000015-2",
+      "ClienteId": "CLI-003",
+      "PesoKg": 0.22,
+      "LargoCm": 83.4,
+      "AnchoCm": 17.6,
+      "AltoCm": 45.3,
+      "Descripcion": "Calzado",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-08",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655075-06:00"
+    },
+    {
+      "Guia": "CZL-000016-1",
+      "ClienteId": "CLI-004",
+      "PesoKg": 39.09,
+      "LargoCm": 86.8,
+      "AnchoCm": 35.4,
+      "AltoCm": 16.3,
+      "Descripcion": "Calzado",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-04",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655139-06:00"
+    },
+    {
+      "Guia": "CZL-000017-0",
+      "ClienteId": "CLI-006",
+      "PesoKg": 0.68,
+      "LargoCm": 67.9,
+      "AnchoCm": 55.9,
+      "AltoCm": 55.5,
+      "Descripcion": "Juguetes",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-07",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655187-06:00"
+    },
+    {
+      "Guia": "CZL-000018-9",
+      "ClienteId": "CLI-008",
+      "PesoKg": 4.3,
+      "LargoCm": 62.9,
+      "AnchoCm": 30.6,
+      "AltoCm": 21.1,
+      "Descripcion": "Ropa",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-01",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655238-06:00"
+    },
+    {
+      "Guia": "CZL-000019-8",
+      "ClienteId": "CLI-012",
+      "PesoKg": 17.02,
+      "LargoCm": 61.4,
+      "AnchoCm": 63.7,
+      "AltoCm": 29,
+      "Descripcion": "Calzado",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-14",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655399-06:00"
+    },
+    {
+      "Guia": "CZL-000020-4",
+      "ClienteId": "CLI-012",
+      "PesoKg": 2.04,
+      "LargoCm": 40.4,
+      "AnchoCm": 31.9,
+      "AltoCm": 40.1,
+      "Descripcion": "Medicamentos",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-04",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655489-06:00"
+    },
+    {
+      "Guia": "CZL-000021-3",
+      "ClienteId": "CLI-003",
+      "PesoKg": 0.41,
+      "LargoCm": 21.8,
+      "AnchoCm": 17.8,
+      "AltoCm": 43.2,
+      "Descripcion": "Electrónica",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-11",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655548-06:00"
+    },
+    {
+      "Guia": "CZL-000022-2",
+      "ClienteId": "CLI-003",
+      "PesoKg": 0.66,
+      "LargoCm": 72.8,
+      "AnchoCm": 51.7,
+      "AltoCm": 48.5,
+      "Descripcion": "Ropa",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-02",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7655594-06:00"
+    },
+    {
+      "Guia": "CZL-000023-1",
+      "ClienteId": "CLI-005",
+      "PesoKg": 10.89,
+      "LargoCm": 76.2,
+      "AnchoCm": 18.3,
+      "AltoCm": 49.1,
+      "Descripcion": "Papelería",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-10",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7658172-06:00"
+    },
+    {
+      "Guia": "CZL-000024-0",
+      "ClienteId": "CLI-009",
+      "PesoKg": 0.32,
+      "LargoCm": 78.8,
+      "AnchoCm": 17.8,
+      "AltoCm": 25.3,
+      "Descripcion": "Documentos",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-06",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7658241-06:00"
+    },
+    {
+      "Guia": "CZL-000025-9",
+      "ClienteId": "CLI-005",
+      "PesoKg": 0.27,
+      "LargoCm": 11.2,
+      "AnchoCm": 29.4,
+      "AltoCm": 43.6,
+      "Descripcion": "Juguetes",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-02",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7658332-06:00"
+    },
+    {
+      "Guia": "CZL-000026-8",
+      "ClienteId": "CLI-011",
+      "PesoKg": 0.29,
+      "LargoCm": 55.2,
+      "AnchoCm": 21.8,
+      "AltoCm": 11.6,
+      "Descripcion": "Calzado",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-02",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7658381-06:00"
+    },
+    {
+      "Guia": "CZL-000027-7",
+      "ClienteId": "CLI-001",
+      "PesoKg": 0.32,
+      "LargoCm": 38.9,
+      "AnchoCm": 18.8,
+      "AltoCm": 47,
+      "Descripcion": "Documentos",
+      "OrigenId": "ALM-01",
+      "NodoDestinoId": "D-03",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.765843-06:00"
+    },
+    {
+      "Guia": "CZL-000028-6",
+      "ClienteId": "CLI-003",
+      "PesoKg": 17.02,
+      "LargoCm": 81.9,
+      "AnchoCm": 47.4,
+      "AltoCm": 58.5,
+      "Descripcion": "Libros",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-01",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.76586-06:00"
+    },
+    {
+      "Guia": "CZL-000029-5",
+      "ClienteId": "CLI-003",
+      "PesoKg": 9.67,
+      "LargoCm": 90.1,
+      "AnchoCm": 12.9,
+      "AltoCm": 47,
+      "Descripcion": "Juguetes",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-11",
+      "Servicio": "Estandar",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7658646-06:00"
+    },
+    {
+      "Guia": "CZL-000030-1",
+      "ClienteId": "CLI-006",
+      "PesoKg": 23.64,
+      "LargoCm": 97.9,
+      "AnchoCm": 21.9,
+      "AltoCm": 16.7,
+      "Descripcion": "Refacciones",
+      "OrigenId": "ALM-02",
+      "NodoDestinoId": "D-01",
+      "Servicio": "Express",
+      "Estado": "Recibido",
+      "FechaRegistro": "2026-12-08T15:51:02.7658688-06:00"
+    }
+  ]
+}

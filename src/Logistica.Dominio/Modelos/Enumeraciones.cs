@@ -18,9 +18,18 @@ namespace Logistica.Dominio
         Cancelado
     }
 
+    /// <summary>Estado operativo de un vehículo. Solo los vehículos Disponibles se ofrecen para cargar.</summary>
+    public enum EstadoVehiculo
+    {
+        Disponible,
+        EnRuta,
+        EnReparacion
+    }
+
     /// <summary>Tipo de punto de la red logística.</summary>
     public enum TipoNodo
     {
+        /// <summary>Almacén desde el que salen los vehículos (Centro Norte, Centro Sur, etc.).</summary>
         AlmacenCentral,
         CentroAcopio,
         Domicilio

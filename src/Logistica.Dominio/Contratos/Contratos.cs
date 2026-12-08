@@ -12,7 +12,14 @@ namespace Logistica.Dominio
         AsignacionVehiculo,
         SalidaARuta,
         Entrega,
-        Cancelacion
+        Cancelacion,
+        CambioEstadoVehiculo,
+        ReubicacionVehiculo,
+        AltaNodo,
+        BajaNodo,
+        AltaTramo,
+        BajaTramo,
+        CambioPesoTramo
     }
 
     /// <summary>Un renglón de la traza transaccional: qué pasó, cuándo y cómo revertirlo.</summary>

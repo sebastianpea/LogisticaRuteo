@@ -23,7 +23,7 @@ namespace Logistica.UI
 
         private static readonly Color[] Paleta =
         {
-            Color.FromArgb(15, 118, 110), Color.FromArgb(234, 88, 12), Color.FromArgb(37, 99, 235),
+            Color.FromArgb(30, 64, 175), Color.FromArgb(234, 88, 12), Color.FromArgb(22, 163, 74),
             Color.FromArgb(147, 51, 234), Color.FromArgb(220, 38, 38), Color.FromArgb(100, 116, 139)
         };
 

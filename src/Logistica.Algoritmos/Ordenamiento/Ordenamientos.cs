@@ -38,7 +38,7 @@ namespace Logistica.Algoritmos
         {
             while (inicio < fin)
             {
-                if (fin - inicio < 16) // en tramos pequeños, inserción es más rápida (menos llamadas)
+                if (fin - inicio < UmbralInsercion) // en tramos pequeños, inserción es más rápida (menos llamadas)
                 {
                     InsercionRango(a, inicio, fin, comparar);
                     return;
@@ -88,6 +88,9 @@ namespace Logistica.Algoritmos
             var auxiliar = new T[arreglo.Length]; // un solo buffer auxiliar para toda la ejecución
             MergeSort(arreglo, auxiliar, 0, arreglo.Length - 1, comparar);
         }
+
+        /// <summary>Bajo este tamaño de subarreglo, la inserción supera al MergeSort por su menor sobrecarga (valor típico 8–32).</summary>
+        private const int UmbralInsercion = 16;
 
         private static void MergeSort<T>(T[] a, T[] aux, int inicio, int fin, Comparison<T> comparar)
         {
@@ -217,5 +220,21 @@ namespace Logistica.Algoritmos
         /// <summary>Complejidad teórica esperada (caso promedio) como texto.</summary>
         public static string ComplejidadTeorica(AlgoritmoOrdenamiento algoritmo) =>
             algoritmo == AlgoritmoOrdenamiento.Insercion ? "O(n²)" : "O(n log n)";
+
+        /// <summary>
+        /// Memoria auxiliar teórica (además del arreglo a ordenar): MergeSort necesita un arreglo del mismo tamaño,
+        /// QuickSort solo la pila de recursión (O(log n) con partición de 3 vías y recursión sobre la parte menor),
+        /// HeapSort e Inserción ordenan en el mismo arreglo.
+        /// </summary>
+        public static string EspacioTeorico(AlgoritmoOrdenamiento algoritmo) => algoritmo switch
+        {
+            AlgoritmoOrdenamiento.MergeSort => "O(n)",
+            AlgoritmoOrdenamiento.QuickSort => "O(log n)",
+            _ => "O(1)"
+        };
+
+        /// <summary>true si conserva el orden relativo de claves iguales (importa al ordenar por urgencia).</summary>
+        public static bool EsEstable(AlgoritmoOrdenamiento algoritmo) =>
+            algoritmo == AlgoritmoOrdenamiento.MergeSort || algoritmo == AlgoritmoOrdenamiento.Insercion;
     }
 }

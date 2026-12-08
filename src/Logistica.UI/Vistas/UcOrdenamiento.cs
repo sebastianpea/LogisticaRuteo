@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Windows.Forms;
 using Logistica.Algoritmos;
 using Logistica.Dominio;
+using Logistica.Estructuras;
 using Logistica.Servicios;
 
 namespace Logistica.UI
@@ -21,10 +22,19 @@ namespace Logistica.UI
         private readonly DataGridView _tabla = Ui.Tabla("#", "Guía", "Peso kg", "CP destino", "Servicio");
         private readonly DataGridView _tablaComparacion = Ui.Tabla("Algoritmo", "Complejidad", "Tiempo (ms)", "Comparaciones", "n·log2(n)");
 
-        public UcOrdenamiento()
+        private readonly SistemaLogistico _sistema;
+        private readonly ComboBox _cmbOrigen = Ui.Combo(220);
+        private readonly ComboBox _cmbDestino = Ui.Combo(240);
+        private readonly DataGridView _tablaRuta = Ui.Tabla("Parada", "Guía", "Destino", "Servicio", "Peso kg", "Volumen cm³");
+
+        public UcOrdenamiento(SistemaLogistico sistema)
         {
+            _sistema = sistema;
             Dock = DockStyle.Fill;
-            Padding = new Padding(8);
+            foreach (var a in _sistema.Almacenes()) _cmbOrigen.Items.Add(a);
+            if (_cmbOrigen.Items.Count > 0) _cmbOrigen.SelectedIndex = 0;
+            foreach (var n in _sistema.Ruteo.Nodos()) if (n.Tipo == TipoNodo.Domicilio) _cmbDestino.Items.Add(n);
+            if (_cmbDestino.Items.Count > 0) _cmbDestino.SelectedIndex = Math.Min(9, _cmbDestino.Items.Count - 1);
             foreach (CriterioOrden c in Enum.GetValues(typeof(CriterioOrden))) _cmbCriterio.Items.Add(c);
             foreach (AlgoritmoOrdenamiento a in Enum.GetValues(typeof(AlgoritmoOrdenamiento))) _cmbAlgoritmo.Items.Add(a);
             _cmbCriterio.SelectedIndex = 0;
@@ -39,7 +49,38 @@ namespace Logistica.UI
                 Ui.Etiqueta("Tamaño del lote:"), _numN, Ui.Etiqueta("Criterio:"), _cmbCriterio, Ui.Etiqueta("Algoritmo:"), _cmbAlgoritmo,
                 Ui.Boton("Generar y ordenar", (_, __) => Ui.Ejecutar(this, Ordenar), principal: true),
                 Ui.Boton("Comparar los cuatro", (_, __) => Ui.Ejecutar(this, Comparar))));
-            Controls.Add(panel);
+            var rutaPanel = new Panel { Dock = DockStyle.Fill };
+            rutaPanel.Controls.Add(_tablaRuta);
+            rutaPanel.Controls.Add(Ui.Fila(Ui.Etiqueta("Origen:"), _cmbOrigen, Ui.Etiqueta("Destino final:"), _cmbDestino,
+                Ui.Boton("Ordenar pedidos del origen para la ruta", (_, __) => Ui.Ejecutar(this, OrdenarPorRuta), principal: true)));
+            Controls.Add(Ui.Dividir(panel, Ui.Grupo("Orden de carga y descarga para una ruta A → D (incluye paquetes para las paradas B, C, D)", rutaPanel),
+                                    Orientation.Horizontal, 360));
+        }
+
+        /// <summary>
+        /// Toma los pedidos activos del almacén elegido cuyo destino está sobre la ruta más corta origen → destino
+        /// y los ordena según el orden de las paradas (primero lo que se entrega primero).
+        /// </summary>
+        private void OrdenarPorRuta()
+        {
+            var origen = (NodoDistribucion)(_cmbOrigen.SelectedItem ?? throw new InvalidOperationException("Elige un origen."));
+            var destino = (NodoDistribucion)(_cmbDestino.SelectedItem ?? throw new InvalidOperationException("Elige un destino."));
+            var filtro = ServicioFiltros.PorRuta(_sistema.Ruteo, origen.Id, destino.Id);
+            var delOrigen = ServicioFiltros.PorOrigen(origen.Id);
+            var candidatos = new ArregloDinamico<Pedido>();
+            foreach (var p in _sistema.Catalogo.TodosEnOrdenDeRegistro())
+                if (!p.EstaCerrado && delOrigen(p) && filtro(p)) candidatos.Agregar(p);
+            var lote = candidatos.ACopiaArreglo();
+            SelectorOrdenamiento.Ordenar(AlgoritmoOrdenamiento.MergeSort, lote, ServicioFiltros.OrdenDeRuta(_sistema.Ruteo, origen.Id, destino.Id));
+            _tablaRuta.Rows.Clear();
+            for (int i = 0; i < lote.Length; i++)
+            {
+                var p = lote[i];
+                _tablaRuta.Rows.Add(i + 1, p.Id, p.Paquete.NodoDestinoId, p.Servicio, p.Paquete.PesoKg.ToString("N2"), p.Paquete.VolumenCm3.ToString("N0"));
+            }
+            _lblResultado.Text = lote.Length == 0
+                ? $"Ningún pedido activo de {origen.Nombre} tiene destino sobre la ruta hacia {destino.Id}."
+                : $"{lote.Length} pedido(s) de {origen.Nombre} caen sobre la ruta hacia {destino.Id}; se listan en el orden de las paradas (MergeSort estable).";
         }
 
         private Pedido[] GenerarLote() => GeneradorDatos.GenerarPedidosMasivos((int)_numN.Value, semilla: 2026);

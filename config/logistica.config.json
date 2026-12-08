@@ -1,0 +1,25 @@
+{
+  "NombreEmpresa": "Paquetería Cenzontle Logística",
+  "AlmacenPredeterminadoId": "ALM-01",
+  "PesoMaximoPaqueteKg": 70,
+  "LadoMaximoCm": 300,
+  "VolumenMaximoPaqueteCm3": 1500000,
+  "DivisorVolumetrico": 5000,
+  "UmbralPesoPrioritarioKg": 30,
+  "UmbralVolumenPrioritarioCm3": 250000,
+  "VelocidadPromedioKmH": 30,
+  "DistanciaMaximaTramoKm": 1000,
+  "CapacidadMaximaVehiculoKg": 30000,
+  "OcupacionRecomendadaSalidaPct": 30,
+  "CapacidadBufferEstatico": 50,
+  "BloquearPedidosDuplicados": true,
+  "PedidosDemoIniciales": 30,
+  "SemillaDatos": 2026,
+  "TamanosBenchmark": [
+    10000,
+    50000,
+    100000
+  ],
+  "RepeticionesBenchmark": 5,
+  "ConsultasBusqueda": 2000
+}

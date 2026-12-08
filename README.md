@@ -25,12 +25,13 @@ Aplicación de escritorio en **C# / .NET 8 / Windows Forms** para la empresa fic
 2. Abrir **`LogisticaRuteo.sln`** en Visual Studio 2022.
 3. Compilar con **Ctrl + Mayús + B**. Visual Studio restaura solo los paquetes NuGet de MSTest.
 4. Ejecutar con **F5**. El proyecto de inicio es `Logistica.UI`; si no lo es, clic derecho sobre él > *Establecer como proyecto de inicio*.
-5. Pruebas: **Prueba > Ejecutar todas las pruebas**. Deben aprobarse las **62**.
+5. Pruebas: **Prueba > Ejecutar todas las pruebas**. Deben aprobarse las **103**. En GitHub, el flujo `.github/workflows/ci.yml` las corre en cada *push*.
 6. Banco de pruebas en consola (opcional):
    ```
    dotnet run -c Release --project tools/Logistica.Benchmark
    ```
-   Genera `resultados/ordenamientos.csv` y `resultados/busquedas.csv`.
+   Muestra el avance en vivo, imprime todas las tablas comparativas y genera `resultados/benchmark_completo.csv`.
+   Opciones: `--sin-insercion` omite la Inserción O(n²).
 
 > Las vistas de la interfaz están escritas en código (sin archivos `.Designer.cs`). Si Visual Studio intenta abrirlas en el diseñador, usa **F7** para ver el código.
 
@@ -48,9 +49,12 @@ LogisticaRuteo.sln
 │   ├── Logistica.Dominio       ← TDA: Cliente, Paquete, Pedido, Vehiculo, Flota, NodoDistribucion, HojaDeRuta + interfaces
 │   ├── Logistica.Servicios     ← SistemaLogistico (fachada), Catálogo, Despacho, Asignación, Ruteo, Auditoría, Banco de pruebas
 │   └── Logistica.UI            ← Windows Forms (proyecto de inicio)
-├── tests/Logistica.Pruebas     ← 62 pruebas MSTest (unitarias, integración, estrés)
+├── config/                     ← logistica.config.json: datos fijos (límites, umbrales, tamaños del benchmark)
+├── datos/                      ← escenario_demo.json y pedidos_con_errores.json (importación con duplicados e inválidos)
+├── tests/Logistica.Pruebas     ← 103 pruebas MSTest (unitarias, integración, estrés)
 ├── tools/Logistica.Benchmark   ← banco de pruebas en consola
-└── docs/                       ← reporte, diagramas, resultados y guion del video
+├── resultados/                 ← CSV y bitácora del banco de pruebas
+└── docs/                       ← reporte, diagramas, guion del video y PROMPT_MAGIC_NUMBERS.md
 ```
 
 Las dependencias van en un solo sentido: `UI → Servicios → (Dominio, Algoritmos) → Estructuras`.
@@ -71,14 +75,26 @@ Las dependencias van en un solo sentido: `UI → Servicios → (Dominio, Algorit
 
 ## Módulos de la interfaz
 
-| Pestaña | Qué demuestra |
+Barra de navegación **a la izquierda** (azul marino) y área de trabajo en gris claro. Los números de todas las tablas se alinean a la derecha.
+
+| Módulo | Qué demuestra |
 |---|---|
-| Pedidos y catálogo | Alta de pedidos, búsqueda por guía con Hash / ABB / secuencial (traza y tiempo), listado in-orden |
-| Almacén y despacho | Buffer FIFO → cola de prioridad → asignación a la flota → hoja de ruta y entrega |
-| Auditoría (pila) | La pila de operaciones y el botón Deshacer |
-| Red y rutas (Dijkstra) | El grafo dibujado, la ruta resaltada, la traza paso a paso, el cierre de tramos y la matriz de adyacencia |
-| Ordenar lotes | Ordenar hasta 200,000 paquetes por peso, CP o urgencia y comparar algoritmos |
-| Banco de pruebas | Mediciones con 10k / 50k / 100k, gráficas y exportación a CSV |
+| Pedidos y catálogo | Alta con almacén de origen, búsqueda por guía (Hash / ABB / secuencial), duplicados, selección múltiple, importar y exportar JSON |
+| Almacén y despacho | Un almacén de trabajo (Centro Norte o Sur), solo vehículos *Disponibles* en ese origen, filtros por destino o ruta A→B, salida siempre con carga, estados y reubicación de vehículos |
+| Red y rutas | Grafo editable: alta y baja de vértices y tramos con peso, unir islas, Dijkstra paso a paso, estado Fijado / No fijado |
+| Ordenar lotes | Orden por peso, CP o urgencia; orden de paradas para una ruta A→D |
+| Auditoría | Pila con selección múltiple, «deshacer hasta aquí» y exportación CSV/JSON |
+| Banco de pruebas | Ejecución por partes con barra de progreso, tablas y gráficas en vivo, comparativas, tiempo contra espacio y ganadores |
+
+## Reglas de negocio destacadas
+
+- **Dos almacenes** (Centro Norte `ALM-01`, Centro Sur `ALM-02`), cada uno con su buffer, cola y flota.
+- **Prioridad:** servicio Express antes que Estándar; dentro de cada uno, la *carga especial* (peso ≥ 30 kg o volumen ≥ 250,000 cm³) sale primero.
+- **Límites:** peso ≤ 70 kg, lado ≤ 300 cm y volumen ≤ 1,500,000 cm³ por paquete; cada vehículo respeta su capacidad de peso **y** de volumen.
+- **Carga por ruta:** al despachar A→D se cargan los paquetes cuyo destino está sobre el camino más corto (B, C o D) y el vehículo nunca sale vacío.
+- **Vehículos:** estados `Disponible`, `EnRuta`, `EnReparacion`; cada uno sabe dónde está y la flota reporta cuántos hay y dónde.
+- **Duplicados:** un paquete idéntico (mismo cliente, destino, medidas y servicio) se conserva una sola vez.
+- **Datos fijos** en `config/logistica.config.json`; si el archivo falta se usan valores por omisión.
 
 ## Responsabilidades por integrante
 
@@ -96,11 +112,12 @@ Ver `docs/PLAN_COMMITS.md` para el orden de subida al repositorio.
 
 | Prueba | Resultado |
 |---|---|
-| QuickSort por peso | ≈ 20 ms |
-| Inserción por peso | ≈ 27 s |
+| QuickSort por peso | ≈ 25 ms (memoria auxiliar O(log n)) |
+| MergeSort por peso | ≈ 28 ms, pero reserva ≈ 781 KB extra (O(n)) |
+| Inserción por peso | ≈ 28 s |
 | Búsqueda por guía (Tabla Hash) | 1.3 comparaciones por consulta |
-| Búsqueda secuencial | ≈ 50,000 comparaciones por consulta |
-| Pruebas automatizadas | 62 / 62 aprobadas |
+| Búsqueda secuencial | ≈ 50,000 comparaciones por consulta (≈ 1,080 ms las 2,000 consultas) |
+| Pruebas automatizadas | 103 / 103 aprobadas |
 
 ---
 Empresa, clientes y red de distribución **ficticios**, creados para fines académicos.

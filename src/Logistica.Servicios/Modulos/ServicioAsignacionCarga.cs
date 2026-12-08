@@ -38,26 +38,36 @@ namespace Logistica.Servicios
 
         /// <param name="maximo">Número máximo de pedidos a asignar en esta llamada.</param>
         /// <param name="sinCapacidad">Pedidos que no cupieron en ningún vehículo (regresan a la cola).</param>
-        public ArregloDinamico<Asignacion> AsignarPendientes(int maximo, out int sinCapacidad)
+        /// <param name="filtro">Si se indica, solo se cargan los pedidos que lo cumplen (por ejemplo, "su destino está en la ruta A→B").</param>
+        /// <param name="vehiculo">Si se indica, todo se carga en ese vehículo; si no, el primero disponible donde quepa.</param>
+        public ArregloDinamico<Asignacion> AsignarPendientes(int maximo, out int sinCapacidad,
+                                                             Predicate<Pedido>? filtro = null, Vehiculo? vehiculo = null)
         {
             if (maximo < 1) throw new ArgumentOutOfRangeException(nameof(maximo));
             var asignaciones = new ArregloDinamico<Asignacion>();
             var apartados = new ArregloDinamico<Pedido>();
+            var excluidos = new ArregloDinamico<Pedido>();
 
             while (asignaciones.Cantidad < maximo && _despacho.VerSiguiente() != null)
             {
                 var pedido = _despacho.TomarSiguiente();
-                var vehiculo = _flota.BuscarConCapacidad(pedido);
-                if (vehiculo == null)
+                if (filtro != null && !filtro(pedido))        // no corresponde a esta carga: vuelve a la cola sin contarse
+                {
+                    excluidos.Agregar(pedido);
+                    continue;
+                }
+                var destino = vehiculo != null ? (vehiculo.PuedeCargar(pedido) ? vehiculo : null) : _flota.BuscarConCapacidad(pedido);
+                if (destino == null)
                 {
                     apartados.Agregar(pedido);
                     continue;
                 }
-                vehiculo.Cargar(pedido);
-                asignaciones.Agregar(new Asignacion(pedido, vehiculo));
+                destino.Cargar(pedido);
+                asignaciones.Agregar(new Asignacion(pedido, destino));
             }
 
             foreach (var pedido in apartados) _despacho.Reingresar(pedido);
+            foreach (var pedido in excluidos) _despacho.Reingresar(pedido);
             sinCapacidad = apartados.Cantidad;
             return asignaciones;
         }

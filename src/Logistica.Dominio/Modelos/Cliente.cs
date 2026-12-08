@@ -33,6 +33,9 @@ namespace Logistica.Dominio
     /// <summary>Reglas de validación compartidas por los TDAs del dominio (evita duplicar código).</summary>
     public static class Validaciones
     {
+        /// <summary>Longitud del teléfono a 10 dígitos (México, sin lada internacional).</summary>
+        public const int DigitosTelefono = 10;
+
         public static string Requerido(string? valor, string campo)
         {
             if (string.IsNullOrWhiteSpace(valor))
@@ -62,7 +65,7 @@ namespace Logistica.Dominio
                 if (c < '0' || c > '9') throw new ArgumentException("El teléfono solo admite dígitos.", nameof(telefono));
                 limpio[n++] = c;
             }
-            if (n != 10) throw new ArgumentException("El teléfono debe tener 10 dígitos.", nameof(telefono));
+            if (n != DigitosTelefono) throw new ArgumentException($"El teléfono debe tener {DigitosTelefono} dígitos.", nameof(telefono));
             return new string(limpio, 0, n);
         }
 

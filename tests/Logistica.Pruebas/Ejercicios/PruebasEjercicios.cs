@@ -5,8 +5,8 @@ using Logistica.Servicios;
 namespace Logistica.Pruebas.Ejercicios
 {
     /// <summary>
-    /// Pruebas de los ejercicios de Sebastián (ver docs/EJERCICIOS.md).
-    /// Fallan mientras el método tenga "throw new NotImplementedException"; se ponen en verde cuando quedan bien.
+    /// Pruebas de los ejercicios de Sebastián (ver docs/EJERCICIOS.md): componentes conexas y domicilio más lejano.
+    /// Las distancias esperadas se verificaron con un Dijkstra independiente.
     /// </summary>
     [TestClass]
     public class PruebasEjercicios
@@ -50,13 +50,17 @@ namespace Logistica.Pruebas.Ejercicios
         // ---------------- Ejercicio 2: DomicilioMasLejano ----------------
 
         [TestMethod]
-        public void CP66_MasLejano_DesdeElAlmacenCentral()
+        public void CP66_MasLejano_DesdeCadaAlmacen()
         {
             var nodos = GeneradorDatos.CrearNodos();
             var ruteo = new ServicioRuteo(nodos, GeneradorDatos.CrearConexiones(nodos));
-            var lejano = ruteo.DomicilioMasLejano("ALM-01");
-            Assert.IsNotNull(lejano);
-            Assert.AreEqual("D-11", lejano!.Id, "Col. Lomas Altas queda a 13.9 km; D-15 no cuenta porque no es alcanzable.");
+            var desdeNorte = ruteo.DomicilioMasLejano("ALM-01");
+            Assert.IsNotNull(desdeNorte);
+            Assert.AreEqual("D-08", desdeNorte!.Id, "Desde el Centro Norte el peor tiempo es Fracc. Los Pinos (15.4 km); D-15 no cuenta: no es alcanzable.");
+            Assert.AreEqual(15.4, ruteo.CalcularRuta("ALM-01", "D-08").DistanciaTotalKm, 1e-9);
+            var desdeSur = ruteo.DomicilioMasLejano("ALM-02");
+            Assert.AreEqual("D-04", desdeSur!.Id, "Desde el Centro Sur el más lejano es Col. Industrial (15.9 km).");
+            Assert.AreEqual(15.9, ruteo.CalcularRuta("ALM-02", "D-04").DistanciaTotalKm, 1e-9);
         }
 
         [TestMethod]

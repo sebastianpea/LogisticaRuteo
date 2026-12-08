@@ -20,17 +20,18 @@ namespace Logistica.UI
         private readonly ComboBox _cmbCliente = Ui.Combo(260);
         private readonly ComboBox _cmbDestino = Ui.Combo(260);
         private readonly ComboBox _cmbServicio = Ui.Combo(140);
-        private readonly NumericUpDown _numPeso = Ui.Numero(0.1m, 70, 2.5m, 2);
-        private readonly NumericUpDown _numLargo = Ui.Numero(1, 300, 30, 1);
-        private readonly NumericUpDown _numAncho = Ui.Numero(1, 300, 20, 1);
-        private readonly NumericUpDown _numAlto = Ui.Numero(1, 300, 15, 1);
+        private readonly ComboBox _cmbOrigen = Ui.Combo(260);
+        private readonly NumericUpDown _numPeso = Ui.Numero(0.1m, (decimal)ConfiguracionSistema.Actual.PesoMaximoPaqueteKg, 2.5m, 2);
+        private readonly NumericUpDown _numLargo = Ui.Numero(1, (decimal)ConfiguracionSistema.Actual.LadoMaximoCm, 30, 1);
+        private readonly NumericUpDown _numAncho = Ui.Numero(1, (decimal)ConfiguracionSistema.Actual.LadoMaximoCm, 20, 1);
+        private readonly NumericUpDown _numAlto = Ui.Numero(1, (decimal)ConfiguracionSistema.Actual.LadoMaximoCm, 15, 1);
         private readonly TextBox _txtDescripcion = Ui.Texto(260);
         private readonly NumericUpDown _numAleatorios = Ui.Numero(1, 100_000, 100);
 
         private readonly TextBox _txtGuia = Ui.Texto(160);
         private readonly TextBox _txtResultado = Ui.Texto(300, multilinea: true);
         private readonly Label _lblEstadisticas = Ui.Etiqueta("");
-        private readonly DataGridView _tabla = Ui.Tabla("Guía", "Cliente", "Servicio", "Estado", "Peso kg", "CP destino", "Vehículo");
+        private readonly DataGridView _tabla = Ui.TablaConfigurable(true, "Guía", "Cliente", "Origen", "Destino", "Servicio", "Estado", "Peso kg", "Volumen cm³", "Vehículo");
 
         public UcPedidos(SistemaLogistico sistema, Action alCambiar)
         {
@@ -41,6 +42,8 @@ namespace Logistica.UI
 
             foreach (var c in _sistema.Clientes) _cmbCliente.Items.Add(c);
             foreach (var n in _sistema.Ruteo.Nodos()) if (n.Tipo == TipoNodo.Domicilio) _cmbDestino.Items.Add(n);
+            foreach (var a in _sistema.Almacenes()) _cmbOrigen.Items.Add(a);
+            _cmbOrigen.SelectedIndex = 0;
             _cmbServicio.Items.AddRange(new object[] { TipoServicio.Estandar, TipoServicio.Express });
             _cmbCliente.SelectedIndex = 0;
             _cmbDestino.SelectedIndex = 0;
@@ -53,7 +56,7 @@ namespace Logistica.UI
                 Ui.Etiqueta("   Aleatorios:"), _numAleatorios,
                 Ui.Boton("Generar", (_, __) => Ui.Ejecutar(this, GenerarAleatorios)));
             var formulario = Ui.Formulario(
-                ("Cliente", _cmbCliente), ("Destino", _cmbDestino), ("Servicio", _cmbServicio),
+                ("Cliente", _cmbCliente), ("Origen (almacén)", _cmbOrigen), ("Destino", _cmbDestino), ("Servicio", _cmbServicio),
                 ("Peso (kg)", _numPeso), ("Largo (cm)", _numLargo), ("Ancho (cm)", _numAncho),
                 ("Alto (cm)", _numAlto), ("Descripción", _txtDescripcion));
             captura.Controls.Add(botonesAlta);
@@ -74,9 +77,10 @@ namespace Logistica.UI
             var listado = new Panel { Dock = DockStyle.Fill };
             listado.Controls.Add(_tabla);
             listado.Controls.Add(Ui.Fila(
-                Ui.Boton("Cancelar seleccionado", (_, __) => Ui.Ejecutar(this, CancelarSeleccionado)),
-                Ui.Boton("Guardar JSON…", (_, __) => Ui.Ejecutar(this, Guardar)),
-                Ui.Boton("Cargar JSON…", (_, __) => Ui.Ejecutar(this, Cargar)),
+                Ui.Boton("Cancelar seleccionados", (_, __) => Ui.Ejecutar(this, CancelarSeleccionados)),
+                Ui.Boton("Depurar duplicados", (_, __) => Ui.Ejecutar(this, Depurar)),
+                Ui.Boton("Exportar JSON…", (_, __) => Ui.Ejecutar(this, Guardar)),
+                Ui.Boton("Importar JSON…", (_, __) => Ui.Ejecutar(this, Cargar)),
                 _lblEstadisticas));
             _tabla.CellDoubleClick += (_, e) =>
             {
@@ -95,16 +99,17 @@ namespace Logistica.UI
             var destino = (NodoDistribucion)_cmbDestino.SelectedItem!;
             var pedido = _sistema.RegistrarPedido(cliente.Id, (double)_numPeso.Value, (double)_numLargo.Value,
                 (double)_numAncho.Value, (double)_numAlto.Value, _txtDescripcion.Text, destino.Id,
-                (TipoServicio)_cmbServicio.SelectedItem!);
+                (TipoServicio)_cmbServicio.SelectedItem!, ((NodoDistribucion)_cmbOrigen.SelectedItem!).Id);
             _txtGuia.Text = pedido.Id;
-            _txtResultado.Text = $"Pedido registrado: {pedido.Id}{Environment.NewLine}Quedó en el buffer de recepción (estado Recibido).";
+            _txtResultado.Text = $"Pedido registrado: {pedido.Id}{Environment.NewLine}Salió de {_cmbOrigen.Text}; quedó en su buffer de recepción (estado Recibido)." +
+                                 (pedido.Paquete.EsCargaEspecial ? $"{Environment.NewLine}Es carga especial (peso o volumen altos): tiene prioridad dentro de su servicio." : "");
             _alCambiar();
         }
 
         private void GenerarAleatorios()
         {
             var reloj = Stopwatch.StartNew();
-            var creados = _sistema.GenerarPedidosAleatorios((int)_numAleatorios.Value, Environment.TickCount);
+            var creados = _sistema.GenerarPedidosAleatorios((int)_numAleatorios.Value, Environment.TickCount, repartirAlmacenes: true);
             _txtResultado.Text = $"Se registraron {creados.Cantidad:N0} pedidos en {reloj.ElapsedMilliseconds} ms.";
             _alCambiar();
         }
@@ -148,16 +153,33 @@ namespace Logistica.UI
                 (encontrado
                     ? $"Guía: {pedido.Id}{nl}Cliente: {pedido.Cliente.Nombre}{nl}Servicio: {pedido.Servicio}{nl}" +
                       $"Estado: {pedido.Estado}{nl}Peso: {pedido.Paquete.PesoKg:0.##} kg (volumétrico {pedido.Paquete.PesoVolumetricoKg:0.##} kg){nl}" +
-                      $"Destino: {pedido.Paquete.NodoDestinoId} · CP {pedido.Paquete.CodigoPostalDestino}{nl}" +
+                      $"Origen: {pedido.Paquete.OrigenId} · Destino: {pedido.Paquete.NodoDestinoId} · CP {pedido.Paquete.CodigoPostalDestino}{nl}" +
                       $"Vehículo: {pedido.PlacaVehiculo ?? "—"}"
                     : "No existe un pedido con esa guía.");
         }
 
-        private void CancelarSeleccionado()
+        private void CancelarSeleccionados()
         {
-            if (_tabla.CurrentRow == null) throw new InvalidOperationException("Selecciona un pedido de la tabla.");
-            string guia = _tabla.CurrentRow.Cells[0].Value!.ToString()!;
-            _sistema.CancelarPedido(guia);
+            if (_tabla.SelectedRows.Count == 0) throw new InvalidOperationException("Selecciona uno o más pedidos de la tabla (Ctrl o Mayús para varios).");
+            var guias = new ArregloDinamico<string>();
+            foreach (DataGridViewRow fila in _tabla.SelectedRows) guias.Agregar(fila.Cells[0].Value!.ToString()!);
+            int cancelados = 0;
+            var errores = new System.Text.StringBuilder();
+            foreach (var guia in guias)
+            {
+                try { _sistema.CancelarPedido(guia); cancelados++; }
+                catch (InvalidOperationException ex) { errores.AppendLine(ex.Message); }
+            }
+            _txtResultado.Text = $"Cancelados: {cancelados} de {guias.Cantidad}.{Environment.NewLine}{errores}";
+            _alCambiar();
+        }
+
+        private void Depurar()
+        {
+            var eliminados = _sistema.DepurarDuplicados();
+            _txtResultado.Text = eliminados.Cantidad == 0
+                ? "No hay pedidos duplicados: cada paquete idéntico (mismo cliente, destino, medidas y servicio) aparece una sola vez."
+                : $"Se cancelaron {eliminados.Cantidad} pedido(s) repetido(s); se conserva el primero de cada grupo:{Environment.NewLine}  " + string.Join(Environment.NewLine + "  ", eliminados);
             _alCambiar();
         }
 
@@ -171,10 +193,13 @@ namespace Logistica.UI
 
         private void Cargar()
         {
-            using var dialogo = new OpenFileDialog { Filter = "JSON (*.json)|*.json" };
+            using var dialogo = new OpenFileDialog { Filter = "JSON (*.json)|*.json", Title = "Importar pedidos" };
             if (dialogo.ShowDialog(this) != DialogResult.OK) return;
-            var (importados, omitidos) = ServicioPersistencia.Cargar(_sistema, dialogo.FileName);
-            MessageBox.Show(this, $"Importados: {importados:N0} · Omitidos: {omitidos:N0}", "Carga terminada");
+            var resultado = ServicioPersistencia.ImportarPedidos(_sistema, dialogo.FileName);
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Resultado de la importación: " + resultado);
+            foreach (var detalle in resultado.Detalles) sb.AppendLine("  · " + detalle);
+            _txtResultado.Text = sb.ToString();
             _alCambiar();
         }
 
@@ -192,9 +217,9 @@ namespace Logistica.UI
             for (int i = 0; i < ordenados.Cantidad && i < maximoFilas; i++)
             {
                 var p = ordenados[i];
-                int fila = _tabla.Rows.Add(p.Id, p.Cliente.Nombre, p.Servicio, p.Estado, p.Paquete.PesoKg.ToString("0.##"),
-                                           p.Paquete.CodigoPostalDestino, p.PlacaVehiculo ?? "—");
-                if (p.EsExpress) _tabla.Rows[fila].Cells[2].Style.ForeColor = Ui.Acento;
+                int fila = _tabla.Rows.Add(p.Id, p.Cliente.Nombre, p.Paquete.OrigenId, p.Paquete.NodoDestinoId, p.Servicio, p.Estado,
+                                           p.Paquete.PesoKg.ToString("N2"), p.Paquete.VolumenCm3.ToString("N0"), p.PlacaVehiculo ?? "—");
+                if (p.EsExpress) _tabla.Rows[fila].Cells[4].Style.ForeColor = Ui.Acento;
             }
             _tabla.ResumeLayout();
         }

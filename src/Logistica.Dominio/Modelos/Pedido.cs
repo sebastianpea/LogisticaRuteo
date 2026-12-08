@@ -78,8 +78,31 @@ namespace Logistica.Dominio
         public static int CompararPorPrioridad(Pedido a, Pedido b)
         {
             int c = a.Servicio.CompareTo(b.Servicio); // Express (0) antes que Estándar (1)
+            if (c != 0) return c;
+            // A igual servicio, una pieza voluminosa o pesada sale antes: ocupa más bodega y estorba al resto.
+            c = b.Paquete.EsCargaEspecial.CompareTo(a.Paquete.EsCargaEspecial);
             return c != 0 ? c : a.FechaRegistro.CompareTo(b.FechaRegistro);
         }
+
+        /// <summary>
+        /// Huella del contenido del pedido (sin la guía ni la fecha). Dos pedidos con la misma huella son el mismo
+        /// envío capturado dos veces: se usa para eliminar duplicados.
+        /// </summary>
+        public string FirmaContenido =>
+            FirmaDe(Cliente.Id, Paquete.OrigenId, Paquete.NodoDestinoId, Servicio, Paquete.PesoKg, Paquete.LargoCm,
+                    Paquete.AnchoCm, Paquete.AltoCm, Paquete.Descripcion);
+
+        /// <summary>Calcula la huella a partir de los datos de captura (antes de crear el pedido, para detectar duplicados).</summary>
+        public static string FirmaDe(string clienteId, string origenId, string destinoId, TipoServicio servicio,
+                                     double pesoKg, double largoCm, double anchoCm, double altoCm, string descripcion)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return string.Join("|", clienteId, origenId, destinoId, servicio, pesoKg.ToString("R", inv), largoCm.ToString("R", inv),
+                               anchoCm.ToString("R", inv), altoCm.ToString("R", inv), Paquete.NormalizarDescripcion(descripcion).ToUpperInvariant());
+        }
+
+        /// <summary>true si el pedido ya terminó su ciclo (entregado o cancelado) y no bloquea nuevas capturas iguales.</summary>
+        public bool EstaCerrado => Estado == EstadoPedido.Entregado || Estado == EstadoPedido.Cancelado;
 
         public override string ToString() => $"{Id} [{Servicio}] {Estado} · {Paquete.PesoKg:0.##} kg";
     }

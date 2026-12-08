@@ -10,7 +10,12 @@ namespace Logistica.Servicios
     /// </summary>
     public static class GeneradorDatos
     {
-        public const string IdAlmacenCentral = "ALM-01";
+        /// <summary>Almacén Centro Norte (el predeterminado: de aquí salen los pedidos si no se indica otro).</summary>
+        public const string IdAlmacenNorte = "ALM-01";
+        /// <summary>Almacén Centro Sur.</summary>
+        public const string IdAlmacenSur = "ALM-02";
+        /// <summary>Alias del almacén predeterminado (se conserva por compatibilidad).</summary>
+        public const string IdAlmacenCentral = IdAlmacenNorte;
         public const string IdNodoAislado = "D-15";
 
         private static readonly string[] Nombres =
@@ -26,11 +31,12 @@ namespace Logistica.Servicios
             "Artículos de cocina", "Juguetes", "Herramienta", "Cosméticos", "Papelería"
         };
 
-        /// <summary>Puntos de la red: 1 almacén central, 4 centros de acopio y 15 domicilios (uno sin acceso).</summary>
+        /// <summary>Puntos de la red: 2 almacenes (Centro Norte y Centro Sur), 4 centros de acopio y 15 domicilios (uno sin acceso).</summary>
         public static ArregloDinamico<NodoDistribucion> CrearNodos()
         {
-            var n = new ArregloDinamico<NodoDistribucion>(24);
-            n.Agregar(new NodoDistribucion(IdAlmacenCentral, "Almacén Central Cenzontle", TipoNodo.AlmacenCentral, "80100", 500, 500));
+            var n = new ArregloDinamico<NodoDistribucion>(25);
+            n.Agregar(new NodoDistribucion(IdAlmacenNorte, "Almacén Centro Norte", TipoNodo.AlmacenCentral, "80100", 500, 400));
+            n.Agregar(new NodoDistribucion(IdAlmacenSur, "Almacén Centro Sur", TipoNodo.AlmacenCentral, "80600", 500, 620));
             n.Agregar(new NodoDistribucion("CA-NTE", "Centro de Acopio Norte", TipoNodo.CentroAcopio, "80200", 500, 180));
             n.Agregar(new NodoDistribucion("CA-SUR", "Centro de Acopio Sur", TipoNodo.CentroAcopio, "80300", 500, 820));
             n.Agregar(new NodoDistribucion("CA-OTE", "Centro de Acopio Oriente", TipoNodo.CentroAcopio, "80400", 840, 500));
@@ -61,8 +67,9 @@ namespace Logistica.Servicios
         {
             string[,] tramos =
             {
-                { "ALM-01", "CA-NTE" }, { "ALM-01", "CA-SUR" }, { "ALM-01", "CA-OTE" }, { "ALM-01", "CA-PTE" },
-                { "ALM-01", "D-13" }, { "ALM-01", "D-09" }, { "ALM-01", "D-06" },
+                { "ALM-01", "CA-NTE" }, { "ALM-01", "CA-OTE" }, { "ALM-01", "CA-PTE" },
+                { "ALM-01", "D-13" }, { "ALM-01", "D-06" }, { "ALM-01", "ALM-02" },
+                { "ALM-02", "CA-SUR" }, { "ALM-02", "D-09" }, { "ALM-02", "D-12" }, { "ALM-02", "D-14" },
                 { "CA-NTE", "D-01" }, { "CA-NTE", "D-02" }, { "CA-NTE", "D-03" }, { "CA-NTE", "D-06" },
                 { "CA-OTE", "D-04" }, { "CA-OTE", "D-05" }, { "CA-OTE", "D-06" }, { "CA-OTE", "D-14" },
                 { "CA-SUR", "D-07" }, { "CA-SUR", "D-08" }, { "CA-SUR", "D-09" }, { "CA-SUR", "D-14" },
@@ -88,10 +95,14 @@ namespace Logistica.Servicios
         public static Flota CrearFlota()
         {
             var flota = new Flota();
-            flota.Agregar(new Vehiculo("CZL-V01", "Van de reparto", 1200));
-            flota.Agregar(new Vehiculo("CZL-V02", "Van de reparto", 1200));
-            flota.Agregar(new Vehiculo("CZL-C01", "Camión 3.5 t", 3500));
-            flota.Agregar(new Vehiculo("CZL-M01", "Motocicleta express", 25));
+            // Centro Norte
+            flota.Agregar(new Vehiculo("CZL-V01", "Van de reparto", 1200, IdAlmacenNorte));
+            flota.Agregar(new Vehiculo("CZL-V02", "Van de reparto", 1200, IdAlmacenNorte));
+            flota.Agregar(new Vehiculo("CZL-M01", "Motocicleta express", 25, IdAlmacenNorte));
+            // Centro Sur
+            flota.Agregar(new Vehiculo("CZL-C01", "Camión 3.5 t", 3500, IdAlmacenSur));
+            flota.Agregar(new Vehiculo("CZL-V03", "Van de reparto", 1200, IdAlmacenSur));
+            flota.Agregar(new Vehiculo("CZL-M02", "Motocicleta express", 25, IdAlmacenSur));
             return flota;
         }
 
@@ -120,16 +131,23 @@ namespace Logistica.Servicios
         {
             double u = rnd.NextDouble();
             double peso = Math.Round(0.2 + Math.Pow(u, 2.5) * 39.8, 2); // 0.2 a 40 kg, la mayoría ligeros
-            double largo = Math.Round(10 + rnd.NextDouble() * 70, 1);
-            double ancho = Math.Round(10 + rnd.NextDouble() * 50, 1);
-            double alto = Math.Round(5 + rnd.NextDouble() * 45, 1);
+            double largo = Math.Round(10 + rnd.NextDouble() * 90, 1);   // 10 a 100 cm
+            double ancho = Math.Round(10 + rnd.NextDouble() * 60, 1);   // 10 a 70 cm
+            double alto = Math.Round(5 + rnd.NextDouble() * 55, 1);     // 5 a 60 cm: algunas piezas rebasan el umbral voluminoso
             return (peso, largo, ancho, alto, Descripciones[rnd.Next(Descripciones.Length)]);
         }
 
         /// <summary>
         /// Genera n pedidos sueltos (sin registrarlos en el sistema) para el banco de pruebas masivo.
         /// </summary>
-        public static Pedido[] GenerarPedidosMasivos(int n, int semilla)
+        public static Pedido[] GenerarPedidosMasivos(int n, int semilla) =>
+            GenerarPedidosMasivosDinamico(n, semilla).ACopiaArreglo();
+
+        /// <summary>
+        /// Igual que <see cref="GenerarPedidosMasivos"/>, pero devuelve un <see cref="ArregloDinamico{T}"/> que crece por duplicación
+        /// (memoria dinámica): el banco de pruebas lo usa para no reservar de golpe 100,000 posiciones.
+        /// </summary>
+        public static ArregloDinamico<Pedido> GenerarPedidosMasivosDinamico(int n, int semilla)
         {
             if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
             var rnd = new Random(semilla);
@@ -137,7 +155,7 @@ namespace Logistica.Servicios
             var destinos = DomiciliosConAcceso(nodos);
             var clientes = CrearClientes();
             var inicio = new DateTime(2026, 11, 2, 8, 0, 0);
-            var pedidos = new Pedido[n];
+            var pedidos = new ArregloDinamico<Pedido>();
 
             // Las guías se asignan en orden aleatorio para no favorecer a ningún algoritmo.
             var consecutivos = new int[n];
@@ -154,14 +172,18 @@ namespace Logistica.Servicios
                 var d = DatosPaqueteAleatorio(rnd);
                 // Código postal aleatorio de 5 dígitos para tener variedad al ordenar por CP
                 string cp = (10000 + rnd.Next(89999)).ToString();
+                string origen = rnd.NextDouble() < 0.5 ? IdAlmacenNorte : IdAlmacenSur;
                 var paquete = new Paquete(GeneradorGuias.Formatear(consecutivos[i]), d.peso, d.largo, d.ancho, d.alto,
-                                          d.descripcion, cp, destino.Id);
+                                          d.descripcion, cp, destino.Id, origen);
                 var servicio = rnd.NextDouble() < 0.3 ? TipoServicio.Express : TipoServicio.Estandar;
-                pedidos[i] = new Pedido(clientes[rnd.Next(clientes.Cantidad)], paquete, servicio,
-                                        inicio.AddSeconds(rnd.Next(0, 30 * 24 * 3600)));
+                pedidos.Agregar(new Pedido(clientes[rnd.Next(clientes.Cantidad)], paquete, servicio,
+                                           inicio.AddSeconds(rnd.Next(0, DiasDeLaMuestra * SegundosPorDia))));
             }
             return pedidos;
         }
+
+        private const int DiasDeLaMuestra = 30;
+        private const int SegundosPorDia = 24 * 3600;
 
         private static NodoDistribucion BuscarNodo(ArregloDinamico<NodoDistribucion> nodos, string id)
         {

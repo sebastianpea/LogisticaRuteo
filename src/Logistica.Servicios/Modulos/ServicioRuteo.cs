@@ -27,10 +27,90 @@ namespace Logistica.Servicios
             foreach (var c in conexiones) AgregarConexion(c);
         }
 
+        /// <exception cref="InvalidOperationException">Si ya existe un tramo entre esos dos nodos.</exception>
         public void AgregarConexion(ConexionVial conexion)
         {
+            if (ExisteConexion(conexion.OrigenId, conexion.DestinoId))
+                throw new InvalidOperationException($"Ya existe un tramo entre {conexion.OrigenId} y {conexion.DestinoId}.");
             _grafo.AgregarArista(conexion.OrigenId, conexion.DestinoId, conexion.DistanciaKm);
             _conexiones.Agregar(conexion);
+            UltimoResultado = null; // las distancias calculadas antes ya no son confiables
+        }
+
+        public bool ExisteConexion(string idA, string idB) =>
+            _grafo.ExisteVertice(idA) && _grafo.ExisteVertice(idB)
+            && _grafo.ExisteArista(_grafo.ObtenerIndice(idA), _grafo.ObtenerIndice(idB));
+
+        /// <summary>Distancia actual del tramo entre dos nodos (+∞ si no hay tramo).</summary>
+        public double DistanciaTramo(string idA, string idB) =>
+            _grafo.PesoEntre(_grafo.ObtenerIndice(idA), _grafo.ObtenerIndice(idB));
+
+        /// <summary>Cambia los kilómetros de un tramo existente.</summary>
+        /// <exception cref="InvalidOperationException">Si no hay tramo entre los nodos.</exception>
+        public void ActualizarDistancia(string idA, string idB, double distanciaKm)
+        {
+            var nueva = new ConexionVial(idA, idB, distanciaKm); // valida el rango
+            if (!_grafo.ActualizarPeso(_grafo.ObtenerIndice(idA), _grafo.ObtenerIndice(idB), nueva.DistanciaKm))
+                throw new InvalidOperationException($"No existe un tramo entre {idA} y {idB}.");
+            _conexiones.EliminarPrimero(c => (c.OrigenId == idA && c.DestinoId == idB) || (c.OrigenId == idB && c.DestinoId == idA));
+            _conexiones.Agregar(nueva);
+            UltimoResultado = null;
+        }
+
+        // ---------------- alta y baja de nodos ----------------
+
+        /// <summary>Da de alta un nodo (almacén, centro de acopio o domicilio). Nace aislado hasta que se le agregue un tramo.</summary>
+        /// <exception cref="ClaveDuplicadaException">Si ya existe un nodo con ese Id.</exception>
+        public void AgregarNodo(NodoDistribucion nodo)
+        {
+            if (nodo == null) throw new ArgumentNullException(nameof(nodo));
+            _grafo.AgregarVertice(nodo.Id, nodo);
+            UltimoResultado = null;
+        }
+
+        /// <summary>
+        /// Da de baja un nodo con todos sus tramos. Devuelve los tramos que tenía, por si se quiere deshacer.
+        /// Las reglas de negocio (no quitar un destino con pedidos activos) las valida <see cref="SistemaLogistico"/>.
+        /// </summary>
+        public ArregloDinamico<ConexionVial> EliminarNodo(string id)
+        {
+            var tramos = new ArregloDinamico<ConexionVial>();
+            foreach (var c in _conexiones)
+                if (c.OrigenId == id || c.DestinoId == id) tramos.Agregar(c);
+
+            _grafo.EliminarVertice(id);
+            for (int i = _conexiones.Cantidad - 1; i >= 0; i--)
+                if (_conexiones[i].OrigenId == id || _conexiones[i].DestinoId == id) _conexiones.EliminarEn(i);
+            UltimoResultado = null;
+            return tramos;
+        }
+
+        public bool ExisteNodo(string id) => _grafo.ExisteVertice(id);
+
+        /// <summary>Número de islas de la red (componentes conexas).</summary>
+        public int ContarIslas() => _grafo.ContarComponentesConexas();
+
+        /// <summary>Nodos agrupados por isla, para proponer qué vértices unir.</summary>
+        public ArregloDinamico<ArregloDinamico<NodoDistribucion>> Islas()
+        {
+            var etiquetas = _grafo.EtiquetarComponentes(out int cantidad);
+            var islas = new ArregloDinamico<ArregloDinamico<NodoDistribucion>>(Math.Max(1, cantidad));
+            for (int i = 0; i < cantidad; i++) islas.Agregar(new ArregloDinamico<NodoDistribucion>());
+            for (int v = 0; v < etiquetas.Length; v++) islas[etiquetas[v]].Agregar(_grafo.ObtenerDato(v));
+            return islas;
+        }
+
+        /// <summary>
+        /// Ids de los nodos del camino mínimo origen→destino (incluye ambos extremos), en orden de recorrido.
+        /// Vacío si no hay camino. Sirve para filtrar paquetes "que van por esta ruta".
+        /// </summary>
+        public ArregloDinamico<string> NodosDeRuta(string origenId, string destinoId)
+        {
+            var hoja = CalcularRuta(origenId, destinoId);
+            var ids = new ArregloDinamico<string>();
+            if (!hoja.EsAlcanzable) return ids;
+            foreach (var p in hoja.Paradas) ids.Agregar(p.Id);
+            return ids;
         }
 
         /// <summary>Simula el cierre de un tramo (obras, accidente). Las rutas siguientes lo evitarán.</summary>
@@ -52,23 +132,20 @@ namespace Logistica.Servicios
         }
 
         /// <summary>
-        /// EJERCICIO 2 (Sebastián): el domicilio alcanzable más lejano desde un origen (por distancia mínima).
-        /// Sirve para saber qué cliente tiene el peor tiempo de entrega. Devuelve null si no hay ninguno alcanzable.
+        /// El domicilio alcanzable más lejano desde un origen (por distancia mínima): el cliente con el peor tiempo
+        /// de entrega. Devuelve null si ningún domicilio es alcanzable.
         /// </summary>
-        /// <remarks>
-        /// TODO Ejercicio 2. Pistas:
-        ///  1. Ejecuta AlgoritmoDijkstra.Ejecutar(_grafo, _grafo.ObtenerIndice(origenId), registrarTraza: false).
-        ///  2. El resultado trae Distancias[i] para cada vértice i.
-        ///  3. Busca el i con la distancia MÁS GRANDE, pero salta los que:
-        ///     - tienen distancia infinita (double.IsPositiveInfinity) → no hay camino;
-        ///     - no son domicilios (_grafo.ObtenerDato(i).Tipo != TipoNodo.Domicilio).
-        ///  4. Devuelve _grafo.ObtenerDato(mejor), o null si nunca encontraste uno.
-        /// Pruebas: CP-66 y CP-67. Desde ALM-01 la respuesta correcta es D-11 (13.9 km).
-        /// </remarks>
         public NodoDistribucion? DomicilioMasLejano(string origenId)
         {
-            // TODO Ejercicio 2: borra esta línea y programa el método
-            throw new NotImplementedException("Ejercicio 2 pendiente (ver docs/EJERCICIOS.md)");
+            var resultado = AlgoritmoDijkstra.Ejecutar(_grafo, _grafo.ObtenerIndice(origenId), registrarTraza: false);
+            int mejor = -1;
+            for (int i = 0; i < _grafo.CantidadVertices; i++)
+            {
+                if (double.IsPositiveInfinity(resultado.Distancias[i])) continue;    // no hay camino
+                if (_grafo.ObtenerDato(i).Tipo != TipoNodo.Domicilio) continue;      // solo clientes
+                if (mejor < 0 || resultado.Distancias[i] > resultado.Distancias[mejor]) mejor = i;
+            }
+            return mejor < 0 ? null : _grafo.ObtenerDato(mejor);
         }
 
         /// <summary>Ejecuta Dijkstra desde un origen (con traza) sin armar hoja de ruta.</summary>

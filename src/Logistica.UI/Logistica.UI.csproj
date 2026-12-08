@@ -15,4 +15,10 @@
     <ProjectReference Include="..\Logistica.Servicios\Logistica.Servicios.csproj" />
   </ItemGroup>
 
+  <!-- Los datos fijos (config) y los escenarios JSON viajan junto al ejecutable -->
+  <ItemGroup>
+    <None Include="..\..\config\**\*.json" Link="config\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\datos\**\*.json" Link="datos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

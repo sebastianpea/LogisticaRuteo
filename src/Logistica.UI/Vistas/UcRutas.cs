@@ -11,79 +11,280 @@ using Logistica.Servicios;
 namespace Logistica.UI
 {
     /// <summary>
-    /// Pestaña "Red y rutas": dibuja el grafo ponderado de la red logística, calcula la ruta óptima con Dijkstra,
-    /// muestra la traza paso a paso y resalta el camino en el mapa.
+    /// Módulo "Red y rutas": grafo ponderado EDITABLE (alta y baja de vértices y tramos con peso, unir vértices aislados o cualquiera,
+    /// reubicar), detección de islas, Dijkstra paso a paso y el estado Fijado / No fijado de cada vértice.
+    /// Clic sobre un vértice del mapa: lo asigna alternadamente como origen y destino.
     /// </summary>
     [System.ComponentModel.DesignerCategory("Code")] // se edita como código, no con el diseñador
     public class UcRutas : UserControl, IVistaModulo
     {
+        private const int MargenMapa = 34;
+        private const float RadioClic = 22f;
+        private const double UnidadesMapa = 1000.0;
+        private const double KmPorUnidadPorOmision = 0.02;
+
         private readonly SistemaLogistico _sistema;
+        private readonly Action _alCambiar;
         private readonly PanelDobleBuffer _lienzo = new PanelDobleBuffer();
-        private readonly ComboBox _cmbOrigen = Ui.Combo(250);
-        private readonly ComboBox _cmbDestino = Ui.Combo(250);
+        private readonly ComboBox _cmbOrigen = Ui.Combo(260);
+        private readonly ComboBox _cmbDestino = Ui.Combo(260);
         private readonly Label _lblRed = Ui.Etiqueta("");
+        private readonly Label _lblIslas = Ui.Etiqueta("");
         private readonly DataGridView _tablaTraza = Ui.Tabla("Paso", "Vértice fijado", "Distancia (km)", "Relajaciones (vecino: antes → después)");
+        private readonly DataGridView _tablaEstado = Ui.Tabla("Vértice", "Nombre", "Distancia (km)", "Estado");
         private readonly TextBox _txtHoja = Ui.Texto(300, multilinea: true);
+
+        // Edición del grafo
+        private readonly TextBox _txtId = Ui.Texto(90);
+        private readonly TextBox _txtNombre = Ui.Texto(190);
+        private readonly ComboBox _cmbTipo = Ui.Combo(150);
+        private readonly TextBox _txtCp = Ui.Texto(80);
+        private readonly NumericUpDown _numX = Ui.Numero(0, 1000, 500, 0, 80);
+        private readonly NumericUpDown _numY = Ui.Numero(0, 1000, 500, 0, 80);
+        private readonly CheckBox _chkColocar = new CheckBox { Text = "Clic en el mapa fija X, Y del nuevo vértice", AutoSize = true, Margin = new Padding(8, 7, 3, 3) };
+        private readonly NumericUpDown _numKm = Ui.Numero(0.1m, (decimal)ConfiguracionSistema.Actual.DistanciaMaximaTramoKm, 5, 1, 90);
 
         private HojaDeRuta? _rutaActual;
         private ResultadoDijkstra? _dijkstraActual;
+        private bool _siguienteEsOrigen = true;
+        private bool _actualizando;
 
-        public UcRutas(SistemaLogistico sistema)
+        public UcRutas(SistemaLogistico sistema, Action alCambiar)
         {
             _sistema = sistema;
+            _alCambiar = alCambiar;
             Dock = DockStyle.Fill;
-            Padding = new Padding(8);
 
-            foreach (var n in _sistema.Ruteo.Nodos())
-            {
-                _cmbOrigen.Items.Add(n);
-                _cmbDestino.Items.Add(n);
-            }
-            _cmbOrigen.SelectedIndex = 0;
-            _cmbDestino.SelectedIndex = Math.Min(9, _cmbDestino.Items.Count - 1);
+            _cmbTipo.Items.AddRange(new object[] { TipoNodo.Domicilio, TipoNodo.CentroAcopio, TipoNodo.AlmacenCentral });
+            _cmbTipo.SelectedIndex = 0;
+            LlenarCombos();
 
             _lienzo.Paint += DibujarRed;
+            _lienzo.MouseClick += AlHacerClicEnMapa;
 
-            var controles = new Panel { Dock = DockStyle.Fill };
+            // Panel de rutas
+            var rutas = new Panel { Dock = DockStyle.Fill };
             _tablaTraza.Columns[3].FillWeight = 260;
-            var divisionDerecha = Ui.Dividir(Ui.Grupo("Traza de Dijkstra (cola de prioridad con montículo)", _tablaTraza),
-                                             Ui.Grupo("Hoja de ruta (reconstrucción recursiva del camino)", _txtHoja),
-                                             Orientation.Horizontal, 300);
-            controles.Controls.Add(divisionDerecha);
-            controles.Controls.Add(Ui.Fila(
+            var tablas = Ui.Dividir(Ui.Grupo("Traza de Dijkstra (cola de prioridad con montículo)", _tablaTraza),
+                                    Ui.Grupo("Estado de cada vértice: los NO fijados (sin camino) aparecen primero", _tablaEstado),
+                                    Orientation.Horizontal, 190);
+            var inferior = Ui.Dividir(tablas, Ui.Grupo("Hoja de ruta (reconstrucción recursiva del camino)", _txtHoja), Orientation.Horizontal, 380);
+            rutas.Controls.Add(inferior);
+            rutas.Controls.Add(Ui.Fila(
                 Ui.Boton("Calcular ruta óptima", (_, __) => Ui.Ejecutar(this, Calcular), principal: true),
-                Ui.Boton("Cerrar tramo directo", (_, __) => Ui.Ejecutar(this, CerrarTramo)),
                 Ui.Boton("Ver matriz de adyacencia", (_, __) => Ui.Ejecutar(this, MostrarMatriz)),
-                // TODO Ejercicio 4 (cuando termines el 1 y el 2): agrega aquí un botón "Análisis de la red" que llame a
-                //   un método AnalizarRed() tuyo. Ese método debe mostrar con MessageBox.Show(this, texto, "Análisis de la red"):
-                //   - cuántas componentes conexas tiene la red  → _sistema.Ruteo.Grafo.ContarComponentesConexas()
-                //   - cuál es el domicilio más lejano del origen elegido y a cuántos km está
-                //       → _sistema.Ruteo.DomicilioMasLejano(origen.Id) y _sistema.Ruteo.CalcularRuta(...).DistanciaTotalKm
-                //   Usa los demás botones de esta fila como modelo.
-                _lblRed));
-            controles.Controls.Add(Ui.Formulario(("Origen", _cmbOrigen), ("Destino", _cmbDestino)));
+                Ui.Boton("Análisis de la red", (_, __) => Ui.Ejecutar(this, AnalizarRed))));
+            rutas.Controls.Add(Ui.Formulario(("Origen", _cmbOrigen), ("Destino", _cmbDestino)));
 
-            Controls.Add(Ui.Dividir(Ui.Grupo("Red de distribución (grafo ponderado no dirigido, km)", _lienzo),
-                                    controles, Orientation.Vertical, 640));
+            // Panel de edición
+            var edicion = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            edicion.Controls.Add(Ui.Fila(
+                Ui.Boton("Unir islas automáticamente", (_, __) => Ui.Ejecutar(this, UnirIslas), principal: true),
+                _lblIslas));
+            edicion.Controls.Add(Ui.Fila(
+                Ui.Etiqueta("Peso del tramo (km):"), _numKm,
+                Ui.Boton("Unir origen ↔ destino", (_, __) => Ui.Ejecutar(this, UnirSeleccionados), principal: true),
+                Ui.Boton("Cambiar peso", (_, __) => Ui.Ejecutar(this, CambiarPeso)),
+                Ui.Boton("Quitar tramo", (_, __) => Ui.Ejecutar(this, QuitarTramo)),
+                Ui.Boton("Cerrar tramo (ruta)", (_, __) => Ui.Ejecutar(this, CerrarTramo))));
+            edicion.Controls.Add(Ui.Fila(
+                Ui.Boton("Agregar vértice", (_, __) => Ui.Ejecutar(this, AgregarVertice), principal: true),
+                Ui.Boton("Eliminar el vértice «origen»", (_, __) => Ui.Ejecutar(this, EliminarVertice)), _chkColocar));
+            edicion.Controls.Add(Ui.Formulario(
+                ("Id (ej. D-40)", _txtId), ("Nombre", _txtNombre), ("Tipo", _cmbTipo), ("Código postal", _txtCp), ("X (0-1000)", _numX), ("Y (0-1000)", _numY)));
+
+            var panelDerecho = Ui.Dividir(Ui.Grupo("Editar el grafo (alta y baja de vértices y tramos con peso)", edicion), rutas, Orientation.Horizontal, 330);
+            Controls.Add(Ui.Dividir(Ui.Grupo("Red de distribución · clic en un vértice = origen/destino", _lienzo), panelDerecho, Orientation.Vertical, 700));
+            Controls.Add(Ui.Fila(_lblRed));
         }
+
+        private void LlenarCombos()
+        {
+            _actualizando = true;
+            string? o = (_cmbOrigen.SelectedItem as NodoDistribucion)?.Id;
+            string? d = (_cmbDestino.SelectedItem as NodoDistribucion)?.Id;
+            _cmbOrigen.Items.Clear();
+            _cmbDestino.Items.Clear();
+            foreach (var n in _sistema.Ruteo.Nodos()) { _cmbOrigen.Items.Add(n); _cmbDestino.Items.Add(n); }
+            Seleccionar(_cmbOrigen, o, 0);
+            Seleccionar(_cmbDestino, d, Math.Min(9, _cmbDestino.Items.Count - 1));
+            _actualizando = false;
+        }
+
+        private static void Seleccionar(ComboBox combo, string? id, int porOmision)
+        {
+            for (int i = 0; i < combo.Items.Count; i++)
+                if (combo.Items[i] is NodoDistribucion n && n.Id == id) { combo.SelectedIndex = i; return; }
+            if (combo.Items.Count > 0) combo.SelectedIndex = Math.Max(0, Math.Min(porOmision, combo.Items.Count - 1));
+        }
+
+        private NodoDistribucion Origen => (NodoDistribucion)(_cmbOrigen.SelectedItem ?? throw new InvalidOperationException("Selecciona un vértice de origen."));
+        private NodoDistribucion Destino => (NodoDistribucion)(_cmbDestino.SelectedItem ?? throw new InvalidOperationException("Selecciona un vértice de destino."));
+
+        // ============================== EDICIÓN ==============================
+
+        private void AgregarVertice()
+        {
+            string id = _txtId.Text.Trim().ToUpperInvariant();
+            if (id.Length == 0) throw new ArgumentException("Escribe el id del nuevo vértice (por ejemplo D-40).");
+            string nombre = _txtNombre.Text.Trim().Length == 0 ? "Punto " + id : _txtNombre.Text.Trim();
+            string cp = _txtCp.Text.Trim().Length == 0 ? "25000" : _txtCp.Text.Trim();
+            var nodo = new NodoDistribucion(id, nombre, (TipoNodo)_cmbTipo.SelectedItem!, cp, (double)_numX.Value, (double)_numY.Value);
+            _sistema.AgregarNodo(nodo);
+            _txtId.Clear();
+            _txtNombre.Clear();
+            MessageBox.Show(this, $"Vértice {id} agregado. Queda AISLADO (grado 0) hasta que lo unas con un tramo o uses «Unir islas».", "Vértice agregado");
+            _alCambiar();
+        }
+
+        private void EliminarVertice()
+        {
+            var n = Origen;
+            var r = MessageBox.Show(this, $"¿Eliminar el vértice {n.Id} y todos sus tramos?", "Confirmar baja", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (r != DialogResult.Yes) return;
+            _sistema.EliminarNodo(n.Id);
+            _rutaActual = null;
+            _dijkstraActual = null;
+            _alCambiar();
+        }
+
+        private void UnirSeleccionados()
+        {
+            var a = Origen;
+            var b = Destino;
+            if (a.Id == b.Id) throw new ArgumentException("Elige dos vértices distintos.");
+            _sistema.AgregarTramo(a.Id, b.Id, (double)_numKm.Value);
+            _alCambiar();
+        }
+
+        private void CambiarPeso()
+        {
+            _sistema.ActualizarTramo(Origen.Id, Destino.Id, (double)_numKm.Value);
+            _alCambiar();
+        }
+
+        private void QuitarTramo()
+        {
+            var a = Origen;
+            var b = Destino;
+            if (!_sistema.EliminarTramo(a.Id, b.Id)) throw new InvalidOperationException($"No hay un tramo directo entre {a.Id} y {b.Id}.");
+            _alCambiar();
+        }
+
+        private void CerrarTramo()
+        {
+            var a = Origen;
+            var b = Destino;
+            if (!_sistema.Ruteo.CerrarTramo(a.Id, b.Id))
+                throw new InvalidOperationException($"No hay un tramo directo entre {a.Id} y {b.Id}.");
+            MessageBox.Show(this, $"Se cerró el tramo {a.Id} – {b.Id}. Las siguientes rutas lo evitarán.", "Tramo cerrado");
+            _alCambiar();
+        }
+
+        /// <summary>Km por unidad del mapa, calculado con los tramos existentes (para dar un peso razonable a tramos nuevos).</summary>
+        private double KmPorUnidad()
+        {
+            var grafo = _sistema.Ruteo.Grafo;
+            double suma = 0;
+            int cuenta = 0;
+            for (int i = 0; i < grafo.CantidadVertices; i++)
+                foreach (var a in grafo.Vecinos(i))
+                {
+                    if (a.Destino < i) continue;
+                    double d = Distancia(grafo.ObtenerDato(i), grafo.ObtenerDato(a.Destino));
+                    if (d <= 0) continue;
+                    suma += a.Peso / d;
+                    cuenta++;
+                }
+            return cuenta == 0 ? KmPorUnidadPorOmision : suma / cuenta;
+        }
+
+        private static double Distancia(NodoDistribucion a, NodoDistribucion b)
+        {
+            double dx = a.X - b.X, dy = a.Y - b.Y;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>
+        /// Une cada isla con la red principal: para cada isla secundaria busca el par de vértices más cercano
+        /// (por coordenadas) hacia cualquier vértice ya conectado a la isla principal y crea un tramo con ese peso estimado.
+        /// </summary>
+        private void UnirIslas()
+        {
+            var ruteo = _sistema.Ruteo;
+            int unidas = 0;
+            var detalle = new StringBuilder();
+            double factor = KmPorUnidad();
+            double maximo = ConfiguracionSistema.Actual.DistanciaMaximaTramoKm;
+
+            while (ruteo.ContarIslas() > 1)
+            {
+                var islas = ruteo.Islas();
+                var principal = islas[0];
+                for (int i = 1; i < islas.Cantidad; i++) if (islas[i].Cantidad > principal.Cantidad) principal = islas[i];
+
+                NodoDistribucion? mejorA = null, mejorB = null;
+                double mejor = double.PositiveInfinity;
+                for (int i = 0; i < islas.Cantidad; i++)
+                {
+                    if (ReferenceEquals(islas[i], principal)) continue;
+                    foreach (var a in islas[i])
+                        foreach (var b in principal)
+                        {
+                            double d = Distancia(a, b);
+                            if (d < mejor) { mejor = d; mejorA = a; mejorB = b; }
+                        }
+                    break; // una isla secundaria por iteración; el ciclo recalcula las islas
+                }
+                if (mejorA == null || mejorB == null) break;
+                double km = Math.Round(Math.Min(maximo, Math.Max(0.1, mejor * factor)), 1);
+                _sistema.AgregarTramo(mejorA.Id, mejorB.Id, km);
+                detalle.AppendLine($"  {mejorA.Id} ↔ {mejorB.Id}: {km:0.0} km");
+                unidas++;
+            }
+
+            MessageBox.Show(this, unidas == 0 ? "La red ya es una sola isla: no hay nada que unir."
+                                              : $"Se crearon {unidas} tramo(s) para unir las islas:{Environment.NewLine}{detalle}",
+                            "Unir islas");
+            _alCambiar();
+        }
+
+        private void AnalizarRed()
+        {
+            var ruteo = _sistema.Ruteo;
+            var origen = Origen;
+            var lejano = ruteo.DomicilioMasLejano(origen.Id);
+            var sb = new StringBuilder();
+            sb.AppendLine($"Componentes conexas (islas): {ruteo.ContarIslas()}");
+            foreach (var isla in ruteo.Islas())
+            {
+                sb.Append("  • ").Append(isla.Cantidad).Append(" vértice(s): ");
+                int k = 0;
+                foreach (var n in isla) { if (k++ >= 8) { sb.Append("…"); break; } sb.Append(n.Id).Append(' '); }
+                sb.AppendLine();
+            }
+            if (lejano == null) sb.AppendLine($"Desde {origen.Id} no hay domicilios alcanzables.");
+            else sb.AppendLine($"Domicilio más lejano desde {origen.Id}: {lejano.Nombre} ({lejano.Id}) a {ruteo.CalcularRuta(origen.Id, lejano.Id).DistanciaTotalKm:0.0} km.");
+            MessageBox.Show(this, sb.ToString(), "Análisis de la red");
+        }
+
+        // ============================== RUTAS ==============================
 
         private void Calcular()
         {
-            var origen = (NodoDistribucion)_cmbOrigen.SelectedItem!;
-            var destino = (NodoDistribucion)_cmbDestino.SelectedItem!;
-
-            // TODO Ejercicio 3: mide cuánto tarda el cálculo de la ruta.
-            //   - Antes de la línea de CalcularRuta crea un cronómetro: var reloj = System.Diagnostics.Stopwatch.StartNew();
-            //   - Después de la línea, deténlo con reloj.Stop();
-            //   - Al final del método muéstralo, por ejemplo agregándolo a _lblRed.Text:
-            //       $"   · Dijkstra: {reloj.Elapsed.TotalMilliseconds:0.000} ms"
+            var origen = Origen;
+            var destino = Destino;
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
             _rutaActual = _sistema.Ruteo.CalcularRuta(origen.Id, destino.Id);
+            reloj.Stop();
             _dijkstraActual = _sistema.Ruteo.UltimoResultado;
             LlenarTraza();
-            _txtHoja.Text = _rutaActual.EsAlcanzable
+            LlenarEstadoVertices();
+            _txtHoja.Text = (_rutaActual.EsAlcanzable
                 ? UcDespacho.FormatearHoja("Ruta simple", _rutaActual)
                 : $"No existe camino de {origen.Nombre} a {destino.Nombre}.{Environment.NewLine}" +
-                  "El destino está en otra componente del grafo (grafo no conexo): Dijkstra deja su distancia en ∞.";
+                  "El destino está en otra isla (grafo no conexo): Dijkstra deja su distancia en ∞. Usa «Unir islas» para conectarlo.")
+                + $"{Environment.NewLine}Dijkstra: {reloj.Elapsed.TotalMilliseconds:0.000} ms";
             _lienzo.Invalidate();
         }
 
@@ -97,22 +298,29 @@ namespace Logistica.UI
                 var sb = new StringBuilder();
                 foreach (var r in paso.Relajaciones)
                     sb.Append($"{grafo.ObtenerId(r.Vecino)}: {Km(r.Anterior)} → {Km(r.Nueva)};  ");
-                _tablaTraza.Rows.Add(paso.Paso, grafo.ObtenerId(paso.VerticeFijado), paso.DistanciaFijada.ToString("0.0"),
+                _tablaTraza.Rows.Add(paso.Paso, grafo.ObtenerId(paso.VerticeFijado), paso.DistanciaFijada.ToString("N1"),
                                      sb.Length == 0 ? "(sin mejoras)" : sb.ToString());
             }
         }
 
-        private static string Km(double d) => double.IsPositiveInfinity(d) ? "∞" : d.ToString("0.0");
-
-        private void CerrarTramo()
+        /// <summary>Un vértice queda «Fijado» cuando Dijkstra ya le encontró distancia definitiva; los «No fijados» (∞) van primero.</summary>
+        private void LlenarEstadoVertices()
         {
-            var a = (NodoDistribucion)_cmbOrigen.SelectedItem!;
-            var b = (NodoDistribucion)_cmbDestino.SelectedItem!;
-            if (!_sistema.Ruteo.CerrarTramo(a.Id, b.Id))
-                throw new InvalidOperationException($"No hay un tramo directo entre {a.Id} y {b.Id}.");
-            MessageBox.Show(this, $"Se cerró el tramo {a.Id} – {b.Id}. Las siguientes rutas lo evitarán.", "Tramo cerrado");
-            Refrescar();
+            _tablaEstado.Rows.Clear();
+            if (_dijkstraActual == null) return;
+            var grafo = _sistema.Ruteo.Grafo;
+            for (int pasada = 0; pasada < 2; pasada++)
+                for (int i = 0; i < grafo.CantidadVertices; i++)
+                {
+                    bool fijado = _dijkstraActual.EsAlcanzable(i);
+                    if (fijado != (pasada == 1)) continue;
+                    var n = grafo.ObtenerDato(i);
+                    int fila = _tablaEstado.Rows.Add(n.Id, n.Nombre, Km(_dijkstraActual.Distancias[i]), fijado ? "Fijado" : "No fijado");
+                    if (!fijado) _tablaEstado.Rows[fila].Cells[3].Style.ForeColor = Ui.Alerta;
+                }
         }
+
+        private static string Km(double d) => double.IsPositiveInfinity(d) ? "∞" : d.ToString("N1");
 
         private void MostrarMatriz()
         {
@@ -137,22 +345,60 @@ namespace Logistica.UI
 
         public void Refrescar()
         {
+            LlenarCombos();
             var g = _sistema.Ruteo.Grafo;
-            _lblRed.Text = $"   V = {g.CantidadVertices}, E = {g.CantidadAristas} · ¿Conexo? {(g.EsConexo() ? "sí" : "no (hay domicilios sin acceso)")}";
+            int islas = _sistema.Ruteo.ContarIslas();
+            _lblRed.Text = $"   V = {g.CantidadVertices}, E = {g.CantidadAristas} · Islas: {islas} {(islas <= 1 ? "(red conexa)" : "(hay vértices sin acceso: usa «Unir islas»)")}";
+            _lblIslas.Text = islas <= 1 ? "   La red es una sola isla." : $"   Hay {islas} islas desconectadas.";
+            // Si el grafo cambió, la ruta dibujada puede ya no existir
+            _rutaActual = null;
+            _dijkstraActual = null;
+            _tablaTraza.Rows.Clear();
+            _tablaEstado.Rows.Clear();
             _lienzo.Invalidate();
         }
 
-        // ============================== DIBUJO DEL GRAFO ==============================
+        // ============================== MAPA ==============================
+
+        private PointF Posicion(NodoDistribucion n)
+        {
+            float escalaX = (_lienzo.Width - 2 * MargenMapa) / (float)UnidadesMapa;
+            float escalaY = (_lienzo.Height - 2 * MargenMapa) / (float)UnidadesMapa;
+            return new PointF(MargenMapa + (float)n.X * escalaX, MargenMapa + (float)n.Y * escalaY);
+        }
+
+        private void AlHacerClicEnMapa(object? sender, MouseEventArgs e)
+        {
+            if (_chkColocar.Checked)
+            {
+                float escalaX = (_lienzo.Width - 2 * MargenMapa) / (float)UnidadesMapa;
+                float escalaY = (_lienzo.Height - 2 * MargenMapa) / (float)UnidadesMapa;
+                _numX.Value = (decimal)Math.Max(0, Math.Min(UnidadesMapa, (e.X - MargenMapa) / escalaX));
+                _numY.Value = (decimal)Math.Max(0, Math.Min(UnidadesMapa, (e.Y - MargenMapa) / escalaY));
+                _lienzo.Invalidate();
+                return;
+            }
+            var grafo = _sistema.Ruteo.Grafo;
+            NodoDistribucion? elegido = null;
+            float mejor = RadioClic;
+            for (int i = 0; i < grafo.CantidadVertices; i++)
+            {
+                var n = grafo.ObtenerDato(i);
+                var p = Posicion(n);
+                float d = (float)Math.Sqrt((p.X - e.X) * (p.X - e.X) + (p.Y - e.Y) * (p.Y - e.Y));
+                if (d < mejor) { mejor = d; elegido = n; }
+            }
+            if (elegido == null) return;
+            Seleccionar(_siguienteEsOrigen ? _cmbOrigen : _cmbDestino, elegido.Id, 0);
+            _siguienteEsOrigen = !_siguienteEsOrigen;
+            _lienzo.Invalidate();
+        }
 
         private void DibujarRed(object? sender, PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var grafo = _sistema.Ruteo.Grafo;
-            int margen = 34;
-            float escalaX = (_lienzo.Width - 2 * margen) / 1000f;
-            float escalaY = (_lienzo.Height - 2 * margen) / 1000f;
-            PointF Pos(NodoDistribucion n) => new PointF(margen + (float)n.X * escalaX, margen + (float)n.Y * escalaY);
 
             using var fuente = new Font("Segoe UI", 7.5f);
             using var fuenteId = new Font("Segoe UI Semibold", 8f);
@@ -160,35 +406,35 @@ namespace Logistica.UI
             using var lapizRuta = new Pen(Ui.Acento, 5f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             using var pincelDistancia = new SolidBrush(Ui.Acento);
 
-            // Aristas (cada una una vez: solo de i a j con i < j)
             for (int i = 0; i < grafo.CantidadVertices; i++)
                 foreach (var a in grafo.Vecinos(i))
                 {
                     if (a.Destino < i) continue;
-                    var p1 = Pos(grafo.ObtenerDato(i));
-                    var p2 = Pos(grafo.ObtenerDato(a.Destino));
+                    var p1 = Posicion(grafo.ObtenerDato(i));
+                    var p2 = Posicion(grafo.ObtenerDato(a.Destino));
                     g.DrawLine(lapizArista, p1, p2);
                     g.DrawString(a.Peso.ToString("0.0"), fuente, Brushes.SlateGray, (p1.X + p2.X) / 2 + 2, (p1.Y + p2.Y) / 2 - 12);
                 }
 
-            // Ruta resaltada
             if (_rutaActual != null)
-                foreach (var t in _rutaActual.Tramos) g.DrawLine(lapizRuta, Pos(t.Desde), Pos(t.Hasta));
+                foreach (var t in _rutaActual.Tramos) g.DrawLine(lapizRuta, Posicion(t.Desde), Posicion(t.Hasta));
 
-            // Vértices
+            string? idOrigen = (_cmbOrigen.SelectedItem as NodoDistribucion)?.Id;
+            string? idDestino = (_cmbDestino.SelectedItem as NodoDistribucion)?.Id;
             for (int i = 0; i < grafo.CantidadVertices; i++)
             {
                 var n = grafo.ObtenerDato(i);
-                var p = Pos(n);
+                var p = Posicion(n);
                 float r = n.Tipo == TipoNodo.Domicilio ? 13 : 17;
                 Color relleno = n.Tipo switch
                 {
-                    TipoNodo.AlmacenCentral => Ui.Primario,
-                    TipoNodo.CentroAcopio => Color.FromArgb(37, 99, 235),
+                    TipoNodo.AlmacenCentral => Ui.AzulMarino,
+                    TipoNodo.CentroAcopio => Ui.Primario,
                     _ => grafo.Grado(i) == 0 ? Color.FromArgb(226, 232, 240) : Color.White
                 };
                 using var pincel = new SolidBrush(relleno);
-                using var borde = new Pen(n.Tipo == TipoNodo.Domicilio ? Ui.Primario : Color.White, 2);
+                bool marcado = n.Id == idOrigen || n.Id == idDestino;
+                using var borde = new Pen(marcado ? Ui.Acento : (n.Tipo == TipoNodo.Domicilio ? Ui.Primario : Color.White), marcado ? 3.5f : 2f);
                 g.FillEllipse(pincel, p.X - r, p.Y - r, 2 * r, 2 * r);
                 g.DrawEllipse(borde, p.X - r, p.Y - r, 2 * r, 2 * r);
                 var colorTexto = n.Tipo == TipoNodo.Domicilio ? Brushes.Black : Brushes.White;
@@ -196,14 +442,19 @@ namespace Logistica.UI
                 g.DrawString(n.Id, fuenteId, colorTexto, p.X - tam.Width / 2, p.Y - tam.Height / 2);
                 g.DrawString(n.Nombre, fuente, Brushes.DimGray, p.X - 30, p.Y + r + 1);
 
-                if (_dijkstraActual != null) // distancia mínima desde el origen
-                {
-                    string d = "d=" + Km(_dijkstraActual.Distancias[i]);
-                    g.DrawString(d, fuente, pincelDistancia, p.X + r - 2, p.Y - r - 10);
-                }
+                if (_dijkstraActual != null && i < _dijkstraActual.Distancias.Length)
+                    g.DrawString("d=" + Km(_dijkstraActual.Distancias[i]), fuente, pincelDistancia, p.X + r - 2, p.Y - r - 10);
             }
 
-            g.DrawString("■ Almacén   ■ Centro de acopio   ○ Domicilio   ━ Ruta óptima", fuente, Brushes.DimGray, 6, _lienzo.Height - 16);
+            if (_chkColocar.Checked)
+            {
+                float escalaX = (_lienzo.Width - 2 * MargenMapa) / (float)UnidadesMapa;
+                float escalaY = (_lienzo.Height - 2 * MargenMapa) / (float)UnidadesMapa;
+                float x = MargenMapa + (float)_numX.Value * escalaX, y = MargenMapa + (float)_numY.Value * escalaY;
+                using var lapiz = new Pen(Ui.Acento, 2f) { DashStyle = DashStyle.Dash };
+                g.DrawEllipse(lapiz, x - 11, y - 11, 22, 22);
+            }
+            g.DrawString("● Almacén   ● Centro de acopio   ○ Domicilio   ◌ Aislado   ━ Ruta óptima", fuente, Brushes.DimGray, 6, _lienzo.Height - 16);
         }
     }
 }

@@ -1,5 +1,7 @@
 using System;
 using System.Drawing;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace Logistica.UI
@@ -25,10 +27,15 @@ namespace Logistica.UI
     /// <summary>Fábrica de controles con el estilo común de la aplicación (evita repetir código en cada vista).</summary>
     public static class Ui
     {
-        public static readonly Color Primario = Color.FromArgb(15, 118, 110);   // verde azulado de la marca
+        // Paleta: azul marino (barra lateral y encabezados), azul de acción, gris claro de fondo y naranja de resalte.
+        public static readonly Color AzulMarino = Color.FromArgb(15, 23, 42);
+        public static readonly Color AzulMarinoClaro = Color.FromArgb(30, 41, 59);
+        public static readonly Color Primario = Color.FromArgb(30, 64, 175);    // azul de acción (botones, encabezados de tabla)
         public static readonly Color Acento = Color.FromArgb(234, 88, 12);      // naranja (express, ruta)
-        public static readonly Color Fondo = Color.FromArgb(248, 250, 252);
+        public static readonly Color Fondo = Color.FromArgb(241, 245, 249);     // gris claro
         public static readonly Color TextoSuave = Color.FromArgb(71, 85, 105);
+        public static readonly Color Exito = Color.FromArgb(22, 163, 74);
+        public static readonly Color Alerta = Color.FromArgb(220, 38, 38);
         public static readonly Font Fuente = new Font("Segoe UI", 9.5f);
         public static readonly Font FuenteTitulo = new Font("Segoe UI Semibold", 11f);
         public static readonly Font FuenteMono = new Font("Consolas", 9.5f);
@@ -106,7 +113,10 @@ namespace Logistica.UI
             BackColor = multilinea ? Color.White : SystemColors.Window
         };
 
-        public static DataGridView Tabla(params string[] columnas)
+        public static DataGridView Tabla(params string[] columnas) => TablaConfigurable(false, columnas);
+
+        /// <summary>Tabla con selección múltiple (Ctrl / Mayús) opcional. Los números siempre quedan alineados a la derecha.</summary>
+        public static DataGridView TablaConfigurable(bool seleccionMultiple, params string[] columnas)
         {
             var g = new DataGridView
             {
@@ -117,7 +127,7 @@ namespace Logistica.UI
                 AllowUserToResizeRows = false,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
+                MultiSelect = seleccionMultiple,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 BackgroundColor = Color.White,
                 BorderStyle = BorderStyle.None,
@@ -129,7 +139,30 @@ namespace Logistica.UI
             g.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 9.5f);
             g.AlternatingRowsDefaultCellStyle.BackColor = Fondo;
             foreach (var c in columnas) g.Columns.Add(c.Replace(" ", ""), c);
+            g.CellFormatting += AlinearNumeros;
             return g;
+        }
+
+        // Un valor es "numérico" si es un número, con o sin separadores, y a lo más una unidad (km, ms, kg, %, B, KB...)
+        private static readonly Regex PatronNumero = new Regex(
+            @"^[\s\-+≈]*\d[\d.,]*\s*(%|km|ms|kg|min|cm³|cm3|B|KB|MB|GB|x|×)?\s*$|^\s*∞\s*$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        /// <summary>Regla de la interfaz: los números se alinean a la derecha (columna y encabezado) para poder compararlos de un vistazo.</summary>
+        public static bool EsNumerico(object? valor)
+        {
+            if (valor == null) return false;
+            if (valor is int || valor is long || valor is double || valor is decimal || valor is float) return true;
+            string t = valor.ToString() ?? "";
+            return t.Length > 0 && PatronNumero.IsMatch(t);
+        }
+
+        private static void AlinearNumeros(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || sender is not DataGridView g) return;
+            if (!EsNumerico(e.Value)) return;
+            e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            g.Columns[e.ColumnIndex].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
         }
 
         public static GroupBox Grupo(string titulo, Control contenido)
@@ -148,6 +181,15 @@ namespace Logistica.UI
             grupo.Controls.Add(contenido);
             return grupo;
         }
+
+        /// <summary>Texto de estado con color: verde (disponible), naranja (en ruta), rojo (reparación).</summary>
+        public static Color ColorDeEstado(string estado) => estado switch
+        {
+            "Disponible" => Exito,
+            "EnRuta" => Acento,
+            "EnReparacion" => Alerta,
+            _ => Color.Black
+        };
 
         /// <summary>Fila horizontal de controles que se acomodan solos.</summary>
         public static FlowLayoutPanel Fila(params Control[] controles)

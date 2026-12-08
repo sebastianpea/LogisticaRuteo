@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  pruebas:
+    # La interfaz WinForms solo compila en Windows; el resto (dominio, estructuras, servicios, pruebas) corre en cualquier sistema.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restaurar
+        run: dotnet restore tests/Logistica.Pruebas/Logistica.Pruebas.csproj
+      - name: Compilar (sin interfaz)
+        run: dotnet build tests/Logistica.Pruebas/Logistica.Pruebas.csproj --no-restore -c Release
+      - name: Ejecutar pruebas
+        run: dotnet test tests/Logistica.Pruebas/Logistica.Pruebas.csproj --no-build -c Release --logger "trx;LogFileName=resultados.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-pruebas
+          path: "**/resultados.trx"
+
+  interfaz:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Compilar la solución completa (incluye WinForms)
+        run: dotnet build LogisticaRuteo.sln -c Release
