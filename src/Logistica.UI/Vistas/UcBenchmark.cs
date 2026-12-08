@@ -29,7 +29,7 @@ namespace Logistica.UI
         private readonly CheckBox _chkEstructuras = new CheckBox { Text = "Estructuras", AutoSize = true, Checked = true, Margin = new Padding(8, 7, 3, 3) };
         private readonly CheckBox _chkInsercion = new CheckBox { Text = "Incluir Inserción O(n²) (lenta)", AutoSize = true, Checked = true, Margin = new Padding(8, 7, 3, 3) };
         private readonly ArregloDinamico<CheckBox> _chkTamanos = new ArregloDinamico<CheckBox>();
-        private readonly ProgressBar _barra = new ProgressBar { Width = 360, Height = 20, Minimum = 0, Maximum = 100, Margin = new Padding(8, 8, 3, 3) };
+        private readonly BarraProgresoUi _barra = new BarraProgresoUi { Width = 300, Height = 10, Maximum = 100, Margin = new Padding(10, 13, 6, 3) };
         private readonly Label _lblEstado = Ui.Etiqueta("Listo. Elige qué ejecutar y pulsa «Ejecutar».");
         private readonly Button _btnEjecutar;
         private readonly Button _btnCancelar;
@@ -109,25 +109,17 @@ namespace Logistica.UI
             panelComparativa.Controls.Add(_tablaComparativa);
             panelComparativa.Controls.Add(Ui.Fila(Ui.Etiqueta("Tabla:"), _cmbComparativa, _lblNota));
 
-            var pestanas = new TabControl { Dock = DockStyle.Fill, Font = Ui.Fuente };
-            AgregarPestana(pestanas, "En vivo", enVivo);
-            AgregarPestana(pestanas, "Comparativas (n contra algoritmo)", panelComparativa);
-            AgregarPestana(pestanas, "Tiempo contra espacio", _tablaEspacio);
-            AgregarPestana(pestanas, "Ganadores por prueba", _tablaGanadores);
+            var pestanas = new Pestanas { Dock = DockStyle.Fill };
+            pestanas.Agregar("En vivo", enVivo);
+            pestanas.Agregar("Comparativas (n contra algoritmo)", Ui.Grupo("Comparativa por tamaño de entrada", panelComparativa));
+            pestanas.Agregar("Tiempo contra espacio", Ui.Grupo("Tiempo contra espacio auxiliar", _tablaEspacio));
+            pestanas.Agregar("Ganadores por prueba", Ui.Grupo("Algoritmo más rápido en cada prueba", _tablaGanadores));
 
             Controls.Add(pestanas);
-            Controls.Add(Ui.Fila(_btnEjecutar, _btnCancelar, _barra, _lblEstado,
+            Controls.Add(Ui.Barra(Ui.Fila(_btnEjecutar, _btnCancelar, _barra, _lblEstado,
                 Ui.Boton("Exportar CSV…", (_, __) => Ui.Ejecutar(this, Exportar)),
-                Ui.Boton("Limpiar", (_, __) => Limpiar())));
-            Controls.Add(Ui.Fila(Ui.Etiqueta("Ejecutar:"), _chkOrdenar, _chkBuscar, _chkEstructuras, _chkInsercion, Ui.Etiqueta("   Tamaños:"), tamanos));
-        }
-
-        private static void AgregarPestana(TabControl pestanas, string titulo, Control contenido)
-        {
-            var pagina = new TabPage(titulo) { BackColor = Ui.Fondo, Padding = new Padding(6) };
-            contenido.Dock = DockStyle.Fill;
-            pagina.Controls.Add(contenido);
-            pestanas.TabPages.Add(pagina);
+                Ui.Boton("Limpiar", (_, __) => Limpiar()))));
+            Controls.Add(Ui.Barra(Ui.Fila(Ui.Etiqueta("Ejecutar:"), _chkOrdenar, _chkBuscar, _chkEstructuras, _chkInsercion, Ui.Etiqueta("   Tamaños:"), tamanos)));
         }
 
         private int[] TamanosElegidos()
@@ -197,12 +189,12 @@ namespace Logistica.UI
             _btnCancelar.Enabled = ejecutando;
             _chkOrdenar.Enabled = _chkBuscar.Enabled = _chkEstructuras.Enabled = _chkInsercion.Enabled = !ejecutando;
             foreach (var chk in _chkTamanos) chk.Enabled = !ejecutando;
-            if (!ejecutando) _barra.Style = ProgressBarStyle.Blocks;
+            if (!ejecutando) _barra.Indeterminado = false;
         }
 
         private void MostrarAvance(ProgresoBanco p)
         {
-            _barra.Style = p.Indeterminado ? ProgressBarStyle.Marquee : ProgressBarStyle.Blocks;
+            _barra.Indeterminado = p.Indeterminado;
             if (!p.Indeterminado) _barra.Value = Math.Max(0, Math.Min(100, (int)Math.Round(p.Porcentaje)));
             _lblEstado.Text = $"{p.PasosHechos}/{p.PasosTotales} · {p.Mensaje}";
         }

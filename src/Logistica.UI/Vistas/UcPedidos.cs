@@ -28,7 +28,7 @@ namespace Logistica.UI
         private readonly TextBox _txtDescripcion = Ui.Texto(260);
         private readonly NumericUpDown _numAleatorios = Ui.Numero(1, 100_000, 100);
 
-        private readonly TextBox _txtGuia = Ui.Texto(160);
+        private readonly TextBox _txtGuia = Ui.Texto(120);
         private readonly TextBox _txtResultado = Ui.Texto(300, multilinea: true);
         private readonly Label _lblEstadisticas = Ui.Etiqueta("");
         private readonly DataGridView _tabla = Ui.TablaConfigurable(true, "Guía", "Cliente", "Origen", "Destino", "Servicio", "Estado", "Peso kg", "Volumen cm³", "Vehículo");
@@ -67,12 +67,12 @@ namespace Logistica.UI
             busqueda.Controls.Add(_txtResultado);
             busqueda.Controls.Add(Ui.Fila(
                 Ui.Etiqueta("Guía:"), _txtGuia,
-                Ui.Boton("Tabla Hash", (_, __) => Ui.Ejecutar(this, () => Buscar(MetodoBusqueda.Hash)), principal: true),
+                Ui.Boton("Hash", (_, __) => Ui.Ejecutar(this, () => Buscar(MetodoBusqueda.Hash)), principal: true),
                 Ui.Boton("ABB", (_, __) => Ui.Ejecutar(this, () => Buscar(MetodoBusqueda.Arbol))),
                 Ui.Boton("Secuencial", (_, __) => Ui.Ejecutar(this, () => Buscar(MetodoBusqueda.Secuencial)))));
 
             var izquierda = Ui.Dividir(Ui.Grupo("Nuevo pedido", captura), Ui.Grupo("Rastreo por número de guía", busqueda),
-                                       Orientation.Horizontal, 330);
+                                       Orientation.Horizontal, 440);
 
             var listado = new Panel { Dock = DockStyle.Fill };
             listado.Controls.Add(_tabla);
@@ -88,7 +88,7 @@ namespace Logistica.UI
             };
 
             Controls.Add(Ui.Dividir(izquierda, Ui.Grupo("Catálogo (recorrido in-orden del ABB → ordenado por guía)", listado),
-                                    Orientation.Vertical, 470));
+                                    Orientation.Vertical, 420));
         }
 
         private enum MetodoBusqueda { Hash, Arbol, Secuencial }
@@ -112,6 +112,13 @@ namespace Logistica.UI
             var creados = _sistema.GenerarPedidosAleatorios((int)_numAleatorios.Value, Environment.TickCount, repartirAlmacenes: true);
             _txtResultado.Text = $"Se registraron {creados.Cantidad:N0} pedidos en {reloj.ElapsedMilliseconds} ms.";
             _alCambiar();
+        }
+
+        /// <summary>Búsqueda desde el campo global del encabezado: copia la guía y busca con la tabla hash.</summary>
+        public void BuscarGlobal(string guia)
+        {
+            _txtGuia.Text = guia;
+            Buscar(MetodoBusqueda.Hash);
         }
 
         private void Buscar(MetodoBusqueda metodo)

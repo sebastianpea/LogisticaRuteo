@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using Logistica.Dominio;
@@ -58,9 +59,15 @@ namespace Logistica.UI
             _cmbFiltroEstado.SelectedIndexChanged += (_, __) => { if (!_actualizando) LlenarFlota(); };
             _tablaFlota.SelectionChanged += (_, __) => MostrarPedidosDelVehiculo();
 
-            // Paso 0: elegir el almacén de trabajo
-            var barraAlmacen = Ui.Fila(Ui.Etiqueta("Almacén de salida:"), _cmbAlmacen,
-                Ui.Etiqueta("   Toda la operación (buffer, cola, vehículos, pedidos) corresponde a este origen."));
+            // Paso 0: elegir el almacén de trabajo (selector segmentado; el combo oculto conserva la lógica original)
+            var selector = new Segmentado { Margin = new Padding(3, 2, 12, 2) };
+            var nombres = new System.Collections.Generic.List<string>();
+            foreach (var a in _sistema.Almacenes()) nombres.Add(a.Nombre);
+            selector.PonerOpciones(nombres);
+            selector.Indice = 0;
+            selector.SeleccionCambiada += (_, __) => { if (selector.Indice >= 0) _cmbAlmacen.SelectedIndex = selector.Indice; };
+            var barraAlmacen = Ui.Barra(Ui.Fila(Ui.Etiqueta("Almacén de salida"), selector,
+                Ui.Nota("Toda la operación (buffer, cola, vehículos y pedidos) corresponde a este origen.")));
 
             // 1 y 2: buffer y cola
             var panelBuffer = new Panel { Dock = DockStyle.Fill };
@@ -84,8 +91,7 @@ namespace Logistica.UI
                 Ui.Boton("Habilitar", (_, __) => Ui.Ejecutar(this, Habilitar)),
                 Ui.Etiqueta("Reubicar en:"), _cmbReubicar,
                 Ui.Boton("Reubicar", (_, __) => Ui.Ejecutar(this, Reubicar))));
-            panelFlota.Controls.Add(Ui.Fila(Ui.Etiqueta("Ver:"), _cmbFiltroEstado, _lblFlota));
-            panelFlota.Controls.Add(Ui.Fila(Ui.Etiqueta("")));
+            panelFlota.Controls.Add(Ui.Fila(_lblFlota));
 
             var panelRuta = new Panel { Dock = DockStyle.Fill };
             _txtHoja.Dock = DockStyle.Fill;
@@ -98,10 +104,18 @@ namespace Logistica.UI
             var arriba = Ui.Dividir(Ui.Grupo("1. Buffer de recepción (cola FIFO)", panelBuffer),
                                     Ui.Grupo("2. Cola de prioridad (montículo): filtrar y cargar", panelCola),
                                     Orientation.Vertical, 400);
-            var abajo = Ui.Dividir(Ui.Grupo("3. Flota: estado y ubicación de cada vehículo", panelFlota),
+            var tarjetaFlota = Ui.Grupo("3. Flota: estado y ubicación de cada vehículo", panelFlota);
+            var filtroFlota = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.White };
+            filtroFlota.Controls.Add(Ui.Etiqueta("Ver:"));
+            filtroFlota.Controls.Add(_cmbFiltroEstado);
+            tarjetaFlota.PonerAcciones(filtroFlota);
+            var abajo = Ui.Dividir(tarjetaFlota,
                                    Ui.Grupo("4. Carga del vehículo y hoja de ruta", panelRuta),
                                    Orientation.Vertical, 700);
             var cuerpo = Ui.Dividir(arriba, abajo, Orientation.Horizontal, 310);
+            _lstBuffer.BorderStyle = BorderStyle.None;
+            _lstPedidosVehiculo.BorderStyle = BorderStyle.None;
+            _tablaCola.ConMensajeVacio("La cola de prioridad está vacía. Procesa el buffer para llenarla.");
             Controls.Add(cuerpo);
             Controls.Add(barraAlmacen);
         }
@@ -269,9 +283,9 @@ namespace Logistica.UI
                 if (v.Placa == seleccion) _tablaFlota.CurrentCell = _tablaFlota.Rows[fila].Cells[0];
             }
 
-            var sb = new StringBuilder($"   {_sistema.Flota.Cantidad} vehículos: ");
+            var sb = new StringBuilder($"{_sistema.Flota.Cantidad} vehículos  ·  ");
             foreach (var r in _sistema.ResumenFlota())
-                sb.Append($"{r.UbicacionId} → {r.Disponibles} disp., {r.EnRuta} en ruta, {r.EnReparacion} en reparación;  ");
+                sb.Append($"{r.UbicacionId}: {r.Disponibles} disp., {r.EnRuta} ruta, {r.EnReparacion} rep.   ");
             _lblFlota.Text = sb.ToString();
             MostrarPedidosDelVehiculo();
         }

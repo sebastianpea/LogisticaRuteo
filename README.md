@@ -75,10 +75,13 @@ Las dependencias van en un solo sentido: `UI → Servicios → (Dominio, Algorit
 
 ## Módulos de la interfaz
 
-Barra de navegación **a la izquierda** (azul marino) y área de trabajo en gris claro. Los números de todas las tablas se alinean a la derecha.
+Menú lateral **a la izquierda** (azul marino, con iconos y contadores), encabezado con **búsqueda global de guías** y área de trabajo en gris claro con tarjetas. Los números de todas las tablas se alinean a la derecha; los estados se muestran como insignias de color y los avisos como notificaciones emergentes que no bloquean el trabajo.
+
+Atajos: **Ctrl+K** enfoca la búsqueda de guías y **Ctrl+1…7** cambia de módulo. El botón del escenario (parte inferior del menú) abre el tipo de buffer, reiniciar la demo y abrir/guardar escenarios JSON.
 
 | Módulo | Qué demuestra |
 |---|---|
+| Resumen | Tablero de inicio: indicadores de pedidos, almacenes, flota y red; pedidos por estado, flota por almacén y actividad reciente |
 | Pedidos y catálogo | Alta con almacén de origen, búsqueda por guía (Hash / ABB / secuencial), duplicados, selección múltiple, importar y exportar JSON |
 | Almacén y despacho | Un almacén de trabajo (Centro Norte o Sur), solo vehículos *Disponibles* en ese origen, filtros por destino o ruta A→B, salida siempre con carga, estados y reubicación de vehículos |
 | Red y rutas | Grafo editable: alta y baja de vértices y tramos con peso, unir islas, Dijkstra paso a paso, estado Fijado / No fijado |

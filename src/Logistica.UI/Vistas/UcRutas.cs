@@ -62,21 +62,23 @@ namespace Logistica.UI
             _lienzo.Paint += DibujarRed;
             _lienzo.MouseClick += AlHacerClicEnMapa;
 
-            // Panel de rutas
+            // Pestaña 1: ruta óptima (origen, destino, botones y hoja de ruta)
             var rutas = new Panel { Dock = DockStyle.Fill };
-            _tablaTraza.Columns[3].FillWeight = 260;
-            var tablas = Ui.Dividir(Ui.Grupo("Traza de Dijkstra (cola de prioridad con montículo)", _tablaTraza),
-                                    Ui.Grupo("Estado de cada vértice: los NO fijados (sin camino) aparecen primero", _tablaEstado),
-                                    Orientation.Horizontal, 190);
-            var inferior = Ui.Dividir(tablas, Ui.Grupo("Hoja de ruta (reconstrucción recursiva del camino)", _txtHoja), Orientation.Horizontal, 380);
-            rutas.Controls.Add(inferior);
+            _txtHoja.Dock = DockStyle.Fill;
+            rutas.Controls.Add(_txtHoja);
             rutas.Controls.Add(Ui.Fila(
                 Ui.Boton("Calcular ruta óptima", (_, __) => Ui.Ejecutar(this, Calcular), principal: true),
-                Ui.Boton("Ver matriz de adyacencia", (_, __) => Ui.Ejecutar(this, MostrarMatriz)),
+                Ui.Boton("Matriz de adyacencia", (_, __) => Ui.Ejecutar(this, MostrarMatriz)),
                 Ui.Boton("Análisis de la red", (_, __) => Ui.Ejecutar(this, AnalizarRed))));
             rutas.Controls.Add(Ui.Formulario(("Origen", _cmbOrigen), ("Destino", _cmbDestino)));
 
-            // Panel de edición
+            // Pestaña 2: traza paso a paso del algoritmo de Dijkstra
+            _tablaTraza.Columns[3].FillWeight = 260;
+            var tablas = Ui.Dividir(Ui.Grupo("Traza de Dijkstra (cola de prioridad con montículo)", _tablaTraza),
+                                    Ui.Grupo("Estado de cada vértice: los NO fijados (sin camino) aparecen primero", _tablaEstado),
+                                    Orientation.Horizontal, 250);
+
+            // Pestaña 3: edición del grafo
             var edicion = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             edicion.Controls.Add(Ui.Fila(
                 Ui.Boton("Unir islas automáticamente", (_, __) => Ui.Ejecutar(this, UnirIslas), principal: true),
@@ -93,9 +95,13 @@ namespace Logistica.UI
             edicion.Controls.Add(Ui.Formulario(
                 ("Id (ej. D-40)", _txtId), ("Nombre", _txtNombre), ("Tipo", _cmbTipo), ("Código postal", _txtCp), ("X (0-1000)", _numX), ("Y (0-1000)", _numY)));
 
-            var panelDerecho = Ui.Dividir(Ui.Grupo("Editar el grafo (alta y baja de vértices y tramos con peso)", edicion), rutas, Orientation.Horizontal, 330);
-            Controls.Add(Ui.Dividir(Ui.Grupo("Red de distribución · clic en un vértice = origen/destino", _lienzo), panelDerecho, Orientation.Vertical, 700));
-            Controls.Add(Ui.Fila(_lblRed));
+            var pestanas = new Pestanas { Dock = DockStyle.Fill };
+            pestanas.Agregar("Ruta óptima", Ui.Grupo("Ruta más corta (Dijkstra) y hoja de ruta", rutas, "Elige origen y destino, o haz clic en los vértices del mapa"));
+            pestanas.Agregar("Traza de Dijkstra", tablas);
+            pestanas.Agregar("Editar la red", Ui.Grupo("Editar el grafo", edicion, "Alta y baja de vértices y tramos con peso"));
+
+            Controls.Add(Ui.Dividir(Ui.Grupo("Red de distribución", _lienzo, "Clic en un vértice = origen / destino"), pestanas, Orientation.Vertical, 660));
+            Controls.Add(Ui.Barra(Ui.Fila(_lblRed), 44));
         }
 
         private void LlenarCombos()

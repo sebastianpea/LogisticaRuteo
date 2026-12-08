@@ -45,10 +45,10 @@ namespace Logistica.UI
                                           Ui.Grupo("Comparación de los cuatro algoritmos con el mismo lote", _tablaComparacion),
                                           Orientation.Vertical, 620));
             panel.Controls.Add(Ui.Fila(_lblResultado));
-            panel.Controls.Add(Ui.Fila(
+            panel.Controls.Add(Ui.Barra(Ui.Fila(
                 Ui.Etiqueta("Tamaño del lote:"), _numN, Ui.Etiqueta("Criterio:"), _cmbCriterio, Ui.Etiqueta("Algoritmo:"), _cmbAlgoritmo,
                 Ui.Boton("Generar y ordenar", (_, __) => Ui.Ejecutar(this, Ordenar), principal: true),
-                Ui.Boton("Comparar los cuatro", (_, __) => Ui.Ejecutar(this, Comparar))));
+                Ui.Boton("Comparar los cuatro", (_, __) => Ui.Ejecutar(this, Comparar)))));
             var rutaPanel = new Panel { Dock = DockStyle.Fill };
             rutaPanel.Controls.Add(_tablaRuta);
             rutaPanel.Controls.Add(Ui.Fila(Ui.Etiqueta("Origen:"), _cmbOrigen, Ui.Etiqueta("Destino final:"), _cmbDestino,
