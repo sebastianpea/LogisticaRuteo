@@ -71,6 +71,18 @@ namespace Logistica.Dominio
         /// </summary>
         public string UbicacionId { get; private set; }
 
+        /// <summary>
+        /// Nodo de la red donde está el vehículo en este momento. Estacionado coincide con <see cref="UbicacionId"/>;
+        /// en ruta avanza nodo por nodo (ver SistemaLogistico.AvanzarVehiculo).
+        /// </summary>
+        public string NodoActualId { get; private set; }
+
+        /// <summary>true cuando el vehículo, yendo en ruta, llegó a un almacén a recargar y puede subir más pedidos.</summary>
+        public bool EnRecarga { get; private set; }
+
+        /// <summary>Nodo donde se pueden cargar pedidos ahora: el almacén de recarga o, estacionado, su almacén base.</summary>
+        public string NodoDeCarga => EnRecarga ? NodoActualId : UbicacionId;
+
         private readonly ArregloDinamico<Pedido> _pedidos = new ArregloDinamico<Pedido>();
 
         /// <param name="capacidadVolumenCm3">0 = se calcula como capacidadKg × divisor volumétrico (relación estándar kg/cm³).</param>
@@ -84,6 +96,7 @@ namespace Logistica.Dominio
                 ? Validaciones.Positivo(capacidadVolumenCm3, nameof(capacidadVolumenCm3))
                 : capacidadKg * cfg.DivisorVolumetrico;
             UbicacionId = ubicacionId?.Trim() ?? "";
+            NodoActualId = UbicacionId;
         }
 
         public double CapacidadDisponibleKg => CapacidadKg - CargaKg;
@@ -112,8 +125,8 @@ namespace Logistica.Dominio
         /// </summary>
         public bool PuedeCargar(Pedido pedido)
         {
-            if (Estado != EstadoVehiculo.Disponible) return false;
-            if (UbicacionId.Length > 0 && pedido.Paquete.OrigenId != UbicacionId) return false;
+            if (Estado != EstadoVehiculo.Disponible && !EnRecarga) return false;
+            if (NodoDeCarga.Length > 0 && pedido.Paquete.OrigenId != NodoDeCarga) return false;
             return pedido.Paquete.PesoKg <= CapacidadDisponibleKg + Tolerancia
                 && pedido.Paquete.VolumenCm3 <= CapacidadDisponibleVolumenCm3 + Tolerancia;
         }
@@ -122,7 +135,7 @@ namespace Logistica.Dominio
         public void Cargar(Pedido pedido)
         {
             if (pedido == null) throw new ArgumentNullException(nameof(pedido));
-            if (Estado != EstadoVehiculo.Disponible)
+            if (Estado != EstadoVehiculo.Disponible && !EnRecarga)
                 throw new InvalidOperationException($"{Placa} no está disponible (estado: {Estado}).");
             if (!PuedeCargar(pedido))
                 throw new InvalidOperationException($"El pedido {pedido.Id} no cabe en {Placa} (peso, volumen u origen no compatibles).");
@@ -167,6 +180,32 @@ namespace Logistica.Dominio
             if (_pedidos.EstaVacio)
                 throw new InvalidOperationException($"{Placa} no lleva pedidos: no sale a ruta vacío.");
             Estado = EstadoVehiculo.EnRuta;
+            if (UbicacionId.Length > 0) NodoActualId = UbicacionId;
+        }
+
+        /// <summary>Mueve el vehículo (en ruta) al siguiente nodo de su recorrido.</summary>
+        public void MoverA(string nodoId)
+        {
+            if (Estado != EstadoVehiculo.EnRuta)
+                throw new InvalidOperationException($"{Placa} no está en ruta: no se puede mover (estado: {Estado}).");
+            NodoActualId = Validaciones.Requerido(nodoId, nameof(nodoId));
+        }
+
+        /// <summary>El vehículo llegó a un almacén durante su ruta y queda listo para recargar.</summary>
+        public void IniciarRecarga()
+        {
+            if (Estado != EstadoVehiculo.EnRuta)
+                throw new InvalidOperationException($"{Placa} no está en ruta: no puede recargar.");
+            EnRecarga = true;
+        }
+
+        public void TerminarRecarga() => EnRecarga = false;
+
+        /// <summary>Restaura posición y recarga SIN validar. Solo para la auditoría al deshacer.</summary>
+        public void RestaurarPosicion(string nodoActualId, bool enRecarga)
+        {
+            NodoActualId = nodoActualId ?? "";
+            EnRecarga = enRecarga;
         }
 
         /// <summary>Termina el reparto: el vehículo queda disponible en el nodo indicado (normalmente su almacén base).</summary>
@@ -175,6 +214,8 @@ namespace Logistica.Dominio
             if (Estado != EstadoVehiculo.EnRuta)
                 throw new InvalidOperationException($"{Placa} no está en ruta (estado: {Estado}).");
             UbicacionId = Validaciones.Requerido(nodoId, nameof(nodoId));
+            NodoActualId = UbicacionId;
+            EnRecarga = false;
             Estado = EstadoVehiculo.Disponible;
         }
 
@@ -204,6 +245,7 @@ namespace Logistica.Dominio
             if (!_pedidos.EstaVacio)
                 throw new InvalidOperationException($"{Placa} lleva pedidos de su almacén actual: descárgalos antes de reubicarlo.");
             UbicacionId = Validaciones.Requerido(nodoId, nameof(nodoId));
+            NodoActualId = UbicacionId;
         }
 
         /// <summary>Restaura estado y ubicación SIN validar. Solo para la auditoría al deshacer.</summary>
@@ -211,6 +253,7 @@ namespace Logistica.Dominio
         {
             Estado = estado;
             UbicacionId = ubicacionId ?? "";
+            if (estado != EstadoVehiculo.EnRuta) { NodoActualId = UbicacionId; EnRecarga = false; }
         }
 
         private const double Tolerancia = 1e-9;

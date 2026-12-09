@@ -312,7 +312,9 @@ namespace Logistica.UI
                     case "Origen": case "Destino": case "Peso kg": col.MinimumWidth = 58; col.FillWeight = 70; break;
                     case "Volumen cm³": col.MinimumWidth = 76; col.FillWeight = 90; break;
                     case "#": col.MinimumWidth = 44; col.FillWeight = 40; break;
-                    case "Estado": case "Servicio": col.MinimumWidth = 90; col.FillWeight = 105; break;
+                    case "Estado": case "Servicio": case "Envíos": col.MinimumWidth = 90; col.FillWeight = 105; break;
+                    case "Posición": case "Lugar": col.MinimumWidth = 130; col.FillWeight = 190; break;
+                    case "Progreso": case "Acción": col.MinimumWidth = 110; col.FillWeight = 140; break;
                     case "Ocupación": col.MinimumWidth = 120; col.FillWeight = 120; break;
                 }
             }
@@ -383,6 +385,11 @@ namespace Logistica.UI
                 case "Cancelado": fondo = AlertaSuave; texto = Color.FromArgb(185, 28, 28); etiqueta = "Cancelado"; return true;
                 case "Disponible": fondo = ExitoSuave; texto = Color.FromArgb(21, 128, 61); etiqueta = "Disponible"; return true;
                 case "EnReparacion": fondo = AlertaSuave; texto = Color.FromArgb(185, 28, 28); etiqueta = "En reparación"; return true;
+                case "Acepta": fondo = ExitoSuave; texto = Color.FromArgb(21, 128, 61); etiqueta = "Acepta envíos"; return true;
+                case "No acepta": fondo = Neutro; texto = Color.FromArgb(71, 85, 105); etiqueta = "No acepta"; return true;
+                case "Aquí": fondo = PrimarioSuave; texto = Color.FromArgb(29, 78, 216); etiqueta = "Aquí"; return true;
+                case "Recorrido": fondo = ExitoSuave; texto = Color.FromArgb(21, 128, 61); etiqueta = "Recorrido"; return true;
+                case "Pendiente": fondo = Neutro; texto = Color.FromArgb(71, 85, 105); etiqueta = "Pendiente"; return true;
                 case "sí": fondo = AvisoSuave; texto = Color.FromArgb(180, 83, 9); etiqueta = "Especial"; return true;
             }
             fondo = texto = Color.Empty;
@@ -422,7 +429,7 @@ namespace Logistica.UI
             string columna = g.Columns[e.ColumnIndex].Name;
             string valor = e.Value?.ToString() ?? "";
 
-            if ((columna == "Servicio" || columna == "Estado" || columna == "Especial") && Insignia(valor, out var fondo, out var texto, out var etiqueta))
+            if ((columna == "Servicio" || columna == "Estado" || columna == "Especial" || columna == "Envíos") && Insignia(valor, out var fondo, out var texto, out var etiqueta))
             {
                 e.Paint(e.CellBounds, DataGridViewPaintParts.Background | DataGridViewPaintParts.Border | DataGridViewPaintParts.SelectionBackground);
                 DibujarInsignia(e.Graphics!, etiqueta, e.CellBounds, fondo, texto);

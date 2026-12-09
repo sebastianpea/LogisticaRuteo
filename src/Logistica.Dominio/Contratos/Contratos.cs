@@ -19,7 +19,9 @@ namespace Logistica.Dominio
         BajaNodo,
         AltaTramo,
         BajaTramo,
-        CambioPesoTramo
+        CambioPesoTramo,
+        MovimientoVehiculo,
+        RecargaVehiculo
     }
 
     /// <summary>Un renglón de la traza transaccional: qué pasó, cuándo y cómo revertirlo.</summary>

@@ -126,7 +126,7 @@ namespace Logistica.UI
             menu.Show(_tarjetaEscenario, new Point(0, 0), ToolStripDropDownDirection.AboveRight);
         }
 
-        /// <summary>Atajos: Ctrl+K enfoca la búsqueda global; Ctrl+1…7 cambian de módulo.</summary>
+        /// <summary>Atajos: Ctrl+K enfoca la búsqueda global; Ctrl+1…8 cambian de módulo.</summary>
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == (Keys.Control | Keys.K)) { _busqueda.Enfocar(); return true; }
@@ -185,6 +185,7 @@ namespace Logistica.UI
             Agregar("Resumen", "Panorama de la operación: pedidos, almacenes, flota y actividad reciente.", Icono.Resumen, new UcResumen(_sistema, IrAModulo));
             Agregar("Pedidos y catálogo", "Alta, búsqueda por guía (Hash, ABB, secuencial), duplicados e importación JSON.", Icono.Pedidos, new UcPedidos(_sistema, AlCambiar));
             Agregar("Almacén y despacho", "Dos almacenes, vehículos disponibles, filtros por ruta y salida con carga.", Icono.Almacen, new UcDespacho(_sistema, AlCambiar));
+            Agregar("Seguimiento de flota", "Dónde está cada camión, en qué parte de la ruta va, si puede hacer envíos y recargas en almacén.", Icono.Camion, new UcSeguimiento(_sistema, AlCambiar));
             Agregar("Red y rutas", "Grafo editable: vértices, tramos con peso, islas y Dijkstra paso a paso.", Icono.Red, new UcRutas(_sistema, AlCambiar));
             Agregar("Ordenar lotes", "Orden por peso, código postal, urgencia y orden de ruta.", Icono.Ordenar, new UcOrdenamiento(_sistema));
             Agregar("Auditoría", "Pila de operaciones con selección múltiple, deshacer y exportación.", Icono.Auditoria, new UcAuditoria(_sistema, AlCambiar));
@@ -196,7 +197,7 @@ namespace Logistica.UI
                 _navegacion.Controls.Add(_modulos[i].Item);
                 if (i == 0) _navegacion.Controls.Add(Rotulo("GENERAL"));
                 else if (i == 1) _navegacion.Controls.Add(Rotulo("OPERACIÓN"));
-                else if (i == 4) _navegacion.Controls.Add(Rotulo("ANÁLISIS"));
+                else if (i == 5) _navegacion.Controls.Add(Rotulo("ANÁLISIS"));
             }
 
             Modulo inicial = _modulos[0];
@@ -260,13 +261,13 @@ namespace Logistica.UI
             var g = _sistema.Ruteo.Grafo;
             if (_modulos.Count > 1) _modulos[1].Item.Contador = _sistema.Catalogo.Cantidad;
             if (_modulos.Count > 2) _modulos[2].Item.Contador = _sistema.TotalEnAlmacen + _sistema.TotalEnBuffer;
-            if (_modulos.Count > 5) _modulos[5].Item.Contador = _sistema.Auditoria.Cantidad;
+            if (_modulos.Count > 6) _modulos[6].Item.Contador = _sistema.Auditoria.Cantidad;
             _tarjetaEscenario.Titulo = _bufferEstatico ? "Escenario · buffer estático" : "Escenario · buffer dinámico";
             _tarjetaEscenario.Detalle = _sistema.Catalogo.Cantidad.ToString("N0") + " pedidos · " + g.CantidadVertices + " nodos";
             _tarjetaEscenario.Invalidate();
             _lblEstado.Text = $"Pedidos {_sistema.Catalogo.Cantidad:N0}   ·   Buffer {_sistema.TotalEnBuffer:N0}   ·   Almacén {_sistema.TotalEnAlmacen:N0}   ·   " +
                               $"Auditoría {_sistema.Auditoria.Cantidad:N0}   ·   Red {g.CantidadVertices} nodos, {g.CantidadAristas} tramos   ·   " +
-                              $"Config: {(_rutaConfig == null ? "valores por omisión" : System.IO.Path.GetFileName(_rutaConfig))}   ·   Ctrl+K buscar · Ctrl+1…7 módulos";
+                              $"Config: {(_rutaConfig == null ? "valores por omisión" : System.IO.Path.GetFileName(_rutaConfig))}   ·   Ctrl+K buscar · Ctrl+1…8 módulos";
         }
     }
 }

@@ -47,7 +47,7 @@ namespace Logistica.UI
             fila.Controls.Add(tarjetaFlota, 1, 0);
 
             var tarjetaActividad = Ui.Grupo("Actividad reciente", _actividad, "Últimas operaciones del registro de auditoría");
-            var ver = Ui.Boton("Ver auditoría", (_, __) => _irAModulo(5));
+            var ver = Ui.Boton("Ver auditoría", (_, __) => _irAModulo(6));
             ((BotonUi)ver).Estilo = EstiloBoton.Texto;
             tarjetaActividad.PonerAcciones(ver);
 

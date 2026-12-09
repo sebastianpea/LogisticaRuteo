@@ -17,6 +17,7 @@ namespace Logistica.Servicios
         private readonly TablaHash<string, Cliente> _clientes = new TablaHash<string, Cliente>(new FuncionHashFnv1a());
         private readonly ArregloDinamico<Cliente> _listaClientes = new ArregloDinamico<Cliente>();
         private readonly TablaHash<string, HojaDeRuta> _rutasActivas = new TablaHash<string, HojaDeRuta>(new FuncionHashFnv1a());
+        private readonly TablaHash<string, SeguimientoRuta> _seguimientos = new TablaHash<string, SeguimientoRuta>(new FuncionHashFnv1a());
         private readonly TablaHash<string, ServicioDespacho> _despachos = new TablaHash<string, ServicioDespacho>(new FuncionHashFnv1a());
         private readonly TablaHash<string, ServicioAsignacionCarga> _asignaciones = new TablaHash<string, ServicioAsignacionCarga>(new FuncionHashFnv1a());
         /// <summary>Huella del contenido → guía del pedido. Detecta capturas repetidas del mismo envío.</summary>
@@ -236,13 +237,13 @@ namespace Logistica.Servicios
             if (!string.IsNullOrEmpty(placa))
             {
                 vehiculoElegido = ObtenerVehiculo(placa);
-                if (!vehiculoElegido.EstaDisponible)
+                if (!vehiculoElegido.EstaDisponible && !vehiculoElegido.EnRecarga)
                     throw new InvalidOperationException($"{placa} no está disponible (estado: {vehiculoElegido.Estado}).");
             }
-            string almacen = almacenId ?? (vehiculoElegido != null && vehiculoElegido.UbicacionId.Length > 0
-                                           ? vehiculoElegido.UbicacionId : IdAlmacenSalida);
-            if (vehiculoElegido != null && vehiculoElegido.UbicacionId.Length > 0 && vehiculoElegido.UbicacionId != almacen)
-                throw new InvalidOperationException($"{placa} está en {vehiculoElegido.UbicacionId}, no en {almacen}.");
+            string almacen = almacenId ?? (vehiculoElegido != null && vehiculoElegido.NodoDeCarga.Length > 0
+                                           ? vehiculoElegido.NodoDeCarga : IdAlmacenSalida);
+            if (vehiculoElegido != null && vehiculoElegido.NodoDeCarga.Length > 0 && vehiculoElegido.NodoDeCarga != almacen)
+                throw new InvalidOperationException($"{placa} está en {vehiculoElegido.NodoDeCarga}, no en {almacen}.");
 
             var asignaciones = AsignacionDe(almacen).AsignarPendientes(maximo, out sinCapacidad, filtro, vehiculoElegido);
             foreach (var a in asignaciones)
@@ -295,6 +296,7 @@ namespace Logistica.Servicios
             foreach (var p in porSalir) p.CambiarEstado(EstadoPedido.EnRuta);
             vehiculo.IniciarRuta();
             _rutasActivas.InsertarOActualizar(placa, hoja);
+            _seguimientos.InsertarOActualizar(placa, new SeguimientoRuta(placa, hoja, 0, FaseRecorrido.Reparto));
 
             Auditoria.Registrar(new RegistroAuditoria(_reloj(), TipoOperacion.SalidaARuta, placa,
                 $"{placa} sale de {origenId} con {porSalir.Cantidad} pedidos ({hoja.DistanciaTotalKm:0.0} km)",
@@ -303,6 +305,7 @@ namespace Logistica.Servicios
                     foreach (var p in porSalir) p.RestaurarEstado(EstadoPedido.Asignado, placa);
                     vehiculo.RestaurarEstado(EstadoVehiculo.Disponible, origenId);
                     _rutasActivas.Eliminar(placa);
+                    _seguimientos.Eliminar(placa);
                 }));
             return hoja;
         }
@@ -327,11 +330,16 @@ namespace Logistica.Servicios
             bool terminoRuta = vehiculo.Estado == EstadoVehiculo.EnRuta && vehiculo.Pedidos.BuscarIndice(p => p.Estado == EstadoPedido.EnRuta) < 0;
             string baseId = vehiculo.UbicacionId;
             HojaDeRuta? hojaTerminada = null;
+            SeguimientoRuta? seguimientoTerminado = null;
+            string nodoAntes = vehiculo.NodoActualId;
+            bool recargaAntes = vehiculo.EnRecarga;
             if (terminoRuta)
             {
                 if (_rutasActivas.Buscar(placa, out var h)) { hojaTerminada = h; baseId = h.Origen.Id; }
+                if (_seguimientos.Buscar(placa, out var sg)) seguimientoTerminado = sg;
                 vehiculo.FinalizarRuta(baseId);
                 _rutasActivas.Eliminar(placa);
+                _seguimientos.Eliminar(placa);
             }
 
             Auditoria.Registrar(new RegistroAuditoria(_reloj(), TipoOperacion.Entrega, guia,
@@ -343,7 +351,9 @@ namespace Logistica.Servicios
                     if (terminoRuta)
                     {
                         vehiculo.RestaurarEstado(EstadoVehiculo.EnRuta, baseId);
+                        vehiculo.RestaurarPosicion(nodoAntes, recargaAntes);
                         if (hojaTerminada != null) _rutasActivas.InsertarOActualizar(placa, hojaTerminada);
+                        if (seguimientoTerminado != null) _seguimientos.InsertarOActualizar(placa, seguimientoTerminado);
                     }
                 }));
         }
@@ -369,6 +379,180 @@ namespace Logistica.Servicios
                     if (vehiculo != null) vehiculo.RestaurarCarga(pedido);
                     else DespachoDe(pedido.Paquete.OrigenId).Reingresar(pedido);
                 }));
+        }
+
+        // ============================== SEGUIMIENTO DE FLOTA ==============================
+
+        public bool ObtenerSeguimiento(string placa, out SeguimientoRuta seguimiento) => _seguimientos.Buscar(placa, out seguimiento);
+
+        /// <summary>
+        /// ¿Puede el vehículo hacer envíos ahora? Disponible y con espacio: sí (del almacén donde está).
+        /// En ruta: no, salvo que haya llegado a un almacén a recargar. En reparación: no.
+        /// </summary>
+        public DisponibilidadEnvio EvaluarEnvios(string placa)
+        {
+            var v = ObtenerVehiculo(placa);
+            switch (v.Estado)
+            {
+                case EstadoVehiculo.EnReparacion:
+                    return new DisponibilidadEnvio(false, "En reparación: no puede hacer envíos.");
+                case EstadoVehiculo.EnRuta when v.EnRecarga:
+                    return v.CapacidadDisponibleKg < 0.5
+                        ? new DisponibilidadEnvio(false, $"En {v.NodoActualId}, pero sin capacidad libre.")
+                        : new DisponibilidadEnvio(true, $"Recargando en {v.NodoActualId}: caben {v.CapacidadDisponibleKg:0.##} kg más.");
+                case EstadoVehiculo.EnRuta:
+                    return new DisponibilidadEnvio(false, "En ruta: solo acepta envíos si pasa por un almacén a recargar.");
+                default:
+                    return v.CapacidadDisponibleKg < 0.5
+                        ? new DisponibilidadEnvio(false, "Disponible, pero sin capacidad libre.")
+                        : new DisponibilidadEnvio(true, $"Disponible en {(v.UbicacionId.Length == 0 ? "cualquier almacén" : v.UbicacionId)}: caben {v.CapacidadDisponibleKg:0.##} kg.");
+            }
+        }
+
+        /// <summary>El camión avanza al siguiente nodo de su recorrido. Si llega al almacén al que se desvió, queda recargando.</summary>
+        public NodoDistribucion AvanzarVehiculo(string placa)
+        {
+            var v = ObtenerVehiculo(placa);
+            if (v.Estado != EstadoVehiculo.EnRuta || !_seguimientos.Buscar(placa, out var seg))
+                throw new InvalidOperationException($"{placa} no va en ruta: no hay recorrido que avanzar.");
+            if (seg.Fase == FaseRecorrido.RecargandoEnAlmacen)
+                throw new InvalidOperationException($"{placa} está recargando en {v.NodoActualId}: carga pedidos y reanuda la ruta.");
+            if (seg.EnElFinal)
+                throw new InvalidOperationException($"{placa} ya está en el último nodo de su ruta ({seg.NodoActual.Id}).");
+
+            int indiceAntes = seg.Indice;
+            var faseAntes = seg.Fase;
+            string nodoAntes = v.NodoActualId;
+            bool recargaAntes = v.EnRecarga;
+
+            seg.Indice++;
+            var nodo = seg.NodoActual;
+            v.MoverA(nodo.Id);
+            string detalle = $"{placa} avanza a {nodo.Id} ({nodo.Nombre})";
+            if (seg.Fase == FaseRecorrido.HaciaAlmacen && seg.EnElFinal)
+            {
+                seg.Fase = FaseRecorrido.RecargandoEnAlmacen;
+                v.IniciarRecarga();
+                detalle += $": llegó al almacén y puede recargar";
+            }
+            Auditoria.Registrar(new RegistroAuditoria(_reloj(), TipoOperacion.MovimientoVehiculo, placa, detalle,
+                () =>
+                {
+                    seg.Indice = indiceAntes;
+                    seg.Fase = faseAntes;
+                    v.RestaurarPosicion(nodoAntes, recargaAntes);
+                }));
+            return nodo;
+        }
+
+        /// <summary>Entrega todos los paquetes del camión cuyo domicilio es el nodo donde está. Devuelve cuántos.</summary>
+        public int EntregarEnNodoActual(string placa)
+        {
+            var v = ObtenerVehiculo(placa);
+            if (v.Estado != EstadoVehiculo.EnRuta)
+                throw new InvalidOperationException($"{placa} no va en ruta: no puede entregar.");
+            var aEntregar = new ArregloDinamico<string>();
+            foreach (var p in v.Pedidos)
+                if (p.Estado == EstadoPedido.EnRuta && p.Paquete.NodoDestinoId == v.NodoActualId) aEntregar.Agregar(p.Id);
+            if (aEntregar.EstaVacio)
+                throw new InvalidOperationException($"{placa} no tiene paquetes para entregar en {v.NodoActualId}.");
+            foreach (var guia in aEntregar) ConfirmarEntrega(guia);
+            return aEntregar.Cantidad;
+        }
+
+        /// <summary>
+        /// El camión, que va en ruta y aún lleva pedidos, se desvía a un almacén elegido para recargar.
+        /// Se calcula el camino más corto desde donde está (Dijkstra); si ya está en ese almacén, queda recargando de inmediato.
+        /// </summary>
+        public HojaDeRuta DesviarAAlmacen(string placa, string almacenId)
+        {
+            var v = ObtenerVehiculo(placa);
+            if (v.Estado != EstadoVehiculo.EnRuta || !_seguimientos.Buscar(placa, out var anterior))
+                throw new InvalidOperationException($"{placa} no va en ruta: solo un camión en ruta puede desviarse a recargar.");
+            if (anterior.Fase != FaseRecorrido.Reparto)
+                throw new InvalidOperationException($"{placa} ya va hacia (o está en) un almacén.");
+            if (!Ruteo.ObtenerNodo(almacenId).EsAlmacen)
+                throw new ArgumentException($"{almacenId} no es un almacén.", nameof(almacenId));
+
+            var hoja = Ruteo.CalcularRuta(v.NodoActualId, almacenId);
+            if (!hoja.EsAlcanzable) throw new InvalidOperationException($"No hay camino de {v.NodoActualId} a {almacenId}.");
+
+            string nodoAntes = v.NodoActualId;
+            bool recargaAntes = v.EnRecarga;
+            bool yaAhi = v.NodoActualId == almacenId;
+            var hojaVigenteAntes = _rutasActivas.Buscar(placa, out var hv) ? hv : null;
+
+            var nuevo = new SeguimientoRuta(placa, yaAhi ? anterior.Ruta : hoja, yaAhi ? anterior.Indice : 0,
+                                            yaAhi ? FaseRecorrido.RecargandoEnAlmacen : FaseRecorrido.HaciaAlmacen, almacenId);
+            _seguimientos.InsertarOActualizar(placa, nuevo);
+            if (yaAhi) v.IniciarRecarga();
+
+            Auditoria.Registrar(new RegistroAuditoria(_reloj(), TipoOperacion.RecargaVehiculo, placa,
+                yaAhi ? $"{placa} recarga en {almacenId}" : $"{placa} se desvía a {almacenId} para recargar ({hoja.DistanciaTotalKm:0.0} km)",
+                () =>
+                {
+                    _seguimientos.InsertarOActualizar(placa, anterior);
+                    v.RestaurarPosicion(nodoAntes, recargaAntes);
+                    if (hojaVigenteAntes != null) _rutasActivas.InsertarOActualizar(placa, hojaVigenteAntes);
+                }));
+            return hoja;
+        }
+
+        /// <summary>Con el camión recargando en un almacén, sube pedidos de ese almacén (por prioridad) hasta llenar su capacidad.</summary>
+        public ArregloDinamico<Asignacion> CargarEnRecarga(string placa, int maximo, out int sinCapacidad)
+        {
+            var v = ObtenerVehiculo(placa);
+            if (!v.EnRecarga)
+                throw new InvalidOperationException($"{placa} no está recargando en un almacén.");
+            return AsignarCarga(maximo, out sinCapacidad, v.NodoActualId, null, placa);
+        }
+
+        /// <summary>
+        /// El camión sale del almacén de recarga con todo lo que lleva (lo pendiente y lo recién cargado):
+        /// se recalcula la ruta de reparto desde ahí y, al terminar, regresa a ese almacén.
+        /// </summary>
+        public HojaDeRuta ReanudarRuta(string placa)
+        {
+            var v = ObtenerVehiculo(placa);
+            if (!v.EnRecarga || !_seguimientos.Buscar(placa, out var anterior))
+                throw new InvalidOperationException($"{placa} no está recargando: no hay ruta que reanudar.");
+
+            var porEntregar = new ArregloDinamico<Pedido>();
+            var estadosAntes = new ArregloDinamico<EstadoPedido>();
+            var destinos = new ArregloDinamico<string>();
+            foreach (var p in v.Pedidos)
+            {
+                if (p.Estado != EstadoPedido.EnRuta && p.Estado != EstadoPedido.Asignado) continue;
+                porEntregar.Agregar(p);
+                estadosAntes.Agregar(p.Estado);
+                destinos.Agregar(p.Paquete.NodoDestinoId);
+            }
+            if (porEntregar.EstaVacio) throw new InvalidOperationException($"{placa} no lleva pedidos para entregar.");
+
+            string almacenId = v.NodoActualId;
+            var hoja = Ruteo.CalcularRutaReparto(almacenId, destinos, regresarAlOrigen: true);
+            var sinCamino = new TablaHash<string, bool>(new FuncionHashFnv1a());
+            foreach (var n in hoja.NoAlcanzables) sinCamino.InsertarOActualizar(n.Id, true);
+            for (int i = porEntregar.Cantidad - 1; i >= 0; i--)
+                if (sinCamino.Contiene(porEntregar[i].Paquete.NodoDestinoId)) { porEntregar.EliminarEn(i); estadosAntes.EliminarEn(i); }
+            if (porEntregar.EstaVacio) throw new InvalidOperationException($"Ningún domicilio de {placa} es alcanzable desde {almacenId}.");
+
+            foreach (var p in porEntregar) if (p.Estado == EstadoPedido.Asignado) p.CambiarEstado(EstadoPedido.EnRuta);
+            var hojaVigenteAntes = _rutasActivas.Buscar(placa, out var hv) ? hv : null;
+            v.TerminarRecarga();
+            _rutasActivas.InsertarOActualizar(placa, hoja);
+            _seguimientos.InsertarOActualizar(placa, new SeguimientoRuta(placa, hoja, 0, FaseRecorrido.Reparto));
+
+            Auditoria.Registrar(new RegistroAuditoria(_reloj(), TipoOperacion.SalidaARuta, placa,
+                $"{placa} reanuda su ruta desde {almacenId} con {porEntregar.Cantidad} pedidos ({hoja.DistanciaTotalKm:0.0} km)",
+                () =>
+                {
+                    for (int i = 0; i < porEntregar.Cantidad; i++) porEntregar[i].RestaurarEstado(estadosAntes[i], placa);
+                    v.RestaurarPosicion(almacenId, true);
+                    _seguimientos.InsertarOActualizar(placa, anterior);
+                    if (hojaVigenteAntes != null) _rutasActivas.InsertarOActualizar(placa, hojaVigenteAntes);
+                }));
+            return hoja;
         }
 
         // ============================== FLOTA ==============================

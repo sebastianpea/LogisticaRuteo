@@ -400,6 +400,31 @@ namespace Logistica.UI
             _lienzo.Invalidate();
         }
 
+        /// <summary>Marca cada camión en el nodo donde está: naranja = en ruta, azul = recargando, verde = disponible, rojo = reparación.</summary>
+        private void DibujarCamiones(Graphics g, GrafoPonderado<NodoDistribucion> grafo)
+        {
+            // Varios camiones pueden coincidir en un nodo (por ejemplo, en un almacén): se apilan hacia arriba
+            var porNodo = new System.Collections.Generic.Dictionary<string, int>();
+            using var fuente = new Font("Segoe UI Semibold", 7.5f);
+            foreach (var v in _sistema.Flota.Vehiculos)
+            {
+                string nodoId = v.NodoActualId;
+                if (nodoId.Length == 0 || !grafo.ExisteVertice(nodoId)) continue;
+                var p = Posicion(grafo.ObtenerDato(grafo.ObtenerIndice(nodoId)));
+                porNodo.TryGetValue(nodoId, out int apilados);
+                porNodo[nodoId] = apilados + 1;
+                Color color = v.Estado == EstadoVehiculo.EnReparacion ? Ui.Alerta
+                            : v.EnRecarga ? Ui.Primario
+                            : v.Estado == EstadoVehiculo.EnRuta ? Ui.Acento : Ui.Exito;
+                var caja = new RectangleF(p.X + 14 + apilados * 0, p.Y - 34 - apilados * 24, 62, 20);
+                using (var ruta = Ui.RectanguloRedondeado(caja, 6)) using (var b = new SolidBrush(color)) g.FillPath(b, ruta);
+                Iconos.Dibujar(g, Icono.Camion, new RectangleF(caja.X + 3, caja.Y + 2, 16, 16), Color.White, 1.5f);
+                string etiqueta = v.Placa.Substring(Math.Max(0, v.Placa.Length - 3));
+                TextRenderer.DrawText(g, etiqueta, fuente, new Rectangle((int)caja.X + 20, (int)caja.Y, 42, 20), Color.White,
+                                      TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+        }
+
         private void DibujarRed(object? sender, PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -452,6 +477,8 @@ namespace Logistica.UI
                     g.DrawString("d=" + Km(_dijkstraActual.Distancias[i]), fuente, pincelDistancia, p.X + r - 2, p.Y - r - 10);
             }
 
+            DibujarCamiones(g, grafo);
+
             if (_chkColocar.Checked)
             {
                 float escalaX = (_lienzo.Width - 2 * MargenMapa) / (float)UnidadesMapa;
@@ -460,6 +487,7 @@ namespace Logistica.UI
                 using var lapiz = new Pen(Ui.Acento, 2f) { DashStyle = DashStyle.Dash };
                 g.DrawEllipse(lapiz, x - 11, y - 11, 22, 22);
             }
+            g.DrawString("Camión:  naranja = en ruta · azul = recargando · verde = disponible · rojo = taller", fuente, Brushes.DimGray, 6, _lienzo.Height - 30);
             g.DrawString("● Almacén   ● Centro de acopio   ○ Domicilio   ◌ Aislado   ━ Ruta óptima", fuente, Brushes.DimGray, 6, _lienzo.Height - 16);
         }
     }
